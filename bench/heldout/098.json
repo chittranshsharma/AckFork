@@ -1,0 +1,139 @@
+{
+  "baseline": "early",
+  "family": "forced-handover",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "forced-handover 8",
+    "seed": 16647,
+    "nodes": 3,
+    "resource": "bike-41",
+    "horizon": 4783,
+    "minDelay": 2,
+    "maxDelay": 12,
+    "flush": 1,
+    "apply": 12,
+    "retry": {
+      "timeout": 180,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "claim-8",
+        "at": 865,
+        "kind": "request",
+        "node": 1,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-8"
+      },
+      {
+        "id": "claim-7",
+        "at": 881,
+        "kind": "request",
+        "node": 1,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-7"
+      },
+      {
+        "id": "claim-9",
+        "at": 896,
+        "kind": "request",
+        "node": 1,
+        "client": "wei",
+        "op": "reserve",
+        "buyer": "wei",
+        "request": "claim-9"
+      },
+      {
+        "id": "claim-6",
+        "at": 969,
+        "kind": "request",
+        "node": 1,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-6"
+      },
+      {
+        "id": "handover-3",
+        "at": 980,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "peek-10",
+        "at": 1161,
+        "kind": "request",
+        "node": 1,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-10"
+      },
+      {
+        "id": "link-4",
+        "at": 1199,
+        "kind": "degrade",
+        "from": 2,
+        "duration": 1124,
+        "loss": 87,
+        "extra": 43
+      },
+      {
+        "id": "handover-1",
+        "at": 1329,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "link-5",
+        "at": 1548,
+        "kind": "degrade",
+        "duration": 286,
+        "loss": 120,
+        "dup": 6,
+        "extra": 1
+      },
+      {
+        "id": "peek-11",
+        "at": 1776,
+        "kind": "request",
+        "node": 3,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-11"
+      },
+      {
+        "id": "handover-2",
+        "at": 1969,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "closing-12",
+        "at": 3329,
+        "kind": "request",
+        "node": 3,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-12"
+      }
+    ],
+    "expect": {
+      "deadline": 4480,
+      "resolve": [
+        "claim-6",
+        "claim-7",
+        "claim-8",
+        "claim-9",
+        "closing-12"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-12",
+      "converge": true
+    }
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "baseline": "early",
+  "family": "one-way-loss",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "one-way-loss 3",
+    "seed": 792211,
+    "nodes": 3,
+    "resource": "hall-2/row-F/seat-9",
+    "horizon": 5618,
+    "minDelay": 2,
+    "maxDelay": 12,
+    "flush": 3,
+    "apply": 1,
+    "retry": {
+      "timeout": 350,
+      "backoff": 90,
+      "maxAttempts": 40
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 33,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "link-2",
+        "at": 1055,
+        "kind": "degrade",
+        "from": 1,
+        "to": 3,
+        "duration": 1401,
+        "loss": 672
+      },
+      {
+        "id": "stop-3",
+        "at": 1164,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "stop-5",
+        "at": 1536,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "start-4",
+        "at": 1716,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "claim-7",
+        "at": 1879,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-7"
+      },
+      {
+        "id": "claim-8",
+        "at": 1895,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-8"
+      },
+      {
+        "id": "start-6",
+        "at": 1983,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "closing-9",
+        "at": 4098,
+        "kind": "request",
+        "node": 2,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-9"
+      }
+    ],
+    "expect": {
+      "deadline": 5417,
+      "resolve": [
+        "claim-7",
+        "claim-8",
+        "closing-9"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-9",
+      "converge": true
+    }
+  }
+}

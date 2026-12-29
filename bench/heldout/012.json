@@ -1,0 +1,153 @@
+{
+  "baseline": "early",
+  "family": "rolling-restarts",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "rolling-restarts 3",
+    "seed": 87272,
+    "nodes": 3,
+    "resource": "flight-882/12C",
+    "horizon": 7294,
+    "minDelay": 2,
+    "maxDelay": 12,
+    "flush": 8,
+    "apply": 12,
+    "snapshotEvery": 8,
+    "retry": {
+      "timeout": 900,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 39,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "stop-2",
+        "at": 620,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "link-8",
+        "at": 813,
+        "kind": "degrade",
+        "duration": 618,
+        "loss": 26,
+        "dup": 60,
+        "extra": 20
+      },
+      {
+        "id": "start-3",
+        "at": 840,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "stop-4",
+        "at": 878,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "start-5",
+        "at": 1008,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "claim-10",
+        "at": 1036,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-10"
+      },
+      {
+        "id": "claim-11",
+        "at": 1104,
+        "kind": "request",
+        "node": 3,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-11"
+      },
+      {
+        "id": "stop-6",
+        "at": 1136,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "peek-14",
+        "at": 1152,
+        "kind": "request",
+        "node": 3,
+        "client": "bo",
+        "op": "read",
+        "request": "peek-14"
+      },
+      {
+        "id": "start-7",
+        "at": 1273,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "claim-9",
+        "at": 1329,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-9"
+      },
+      {
+        "id": "peek-13",
+        "at": 1459,
+        "kind": "request",
+        "node": 3,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-13"
+      },
+      {
+        "id": "peek-12",
+        "at": 1557,
+        "kind": "request",
+        "node": 1,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-12"
+      },
+      {
+        "id": "closing-15",
+        "at": 4136,
+        "kind": "request",
+        "node": 2,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-15"
+      }
+    ],
+    "expect": {
+      "deadline": 7026,
+      "resolve": [
+        "claim-9",
+        "claim-10",
+        "claim-11",
+        "closing-15"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-15",
+      "converge": true
+    }
+  }
+}

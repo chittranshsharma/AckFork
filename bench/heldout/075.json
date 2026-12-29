@@ -1,0 +1,111 @@
+{
+  "baseline": "early",
+  "family": "snapshot-churn",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "snapshot-churn 3",
+    "seed": 731911,
+    "nodes": 5,
+    "resource": "flight-882/12C",
+    "horizon": 7305,
+    "minDelay": 5,
+    "maxDelay": 25,
+    "flush": 0,
+    "apply": 0,
+    "snapshotEvery": 3,
+    "retry": {
+      "timeout": 900,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 18,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "snapshot-4",
+        "at": 635,
+        "kind": "compact",
+        "node": 2
+      },
+      {
+        "id": "cut-5",
+        "at": 699,
+        "kind": "partition",
+        "groups": [
+          [
+            2
+          ],
+          [
+            1
+          ],
+          [
+            3,
+            4,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "claim-7",
+        "at": 708,
+        "kind": "request",
+        "node": 2,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-7"
+      },
+      {
+        "id": "snapshot-2",
+        "at": 1146,
+        "kind": "compact",
+        "node": 4
+      },
+      {
+        "id": "claim-8",
+        "at": 1246,
+        "kind": "request",
+        "node": 1,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-8"
+      },
+      {
+        "id": "snapshot-3",
+        "at": 1251,
+        "kind": "compact",
+        "node": 2
+      },
+      {
+        "id": "join-6",
+        "at": 1763,
+        "kind": "heal"
+      },
+      {
+        "id": "closing-9",
+        "at": 4281,
+        "kind": "request",
+        "node": 3,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-9"
+      }
+    ],
+    "expect": {
+      "deadline": 6919,
+      "resolve": [
+        "claim-7",
+        "claim-8",
+        "closing-9"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-9",
+      "converge": true
+    }
+  }
+}

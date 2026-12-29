@@ -1,0 +1,135 @@
+{
+  "baseline": "early",
+  "family": "split-twice",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "split-twice 5",
+    "seed": 371460,
+    "nodes": 3,
+    "resource": "flight-882/12C",
+    "horizon": 6205,
+    "minDelay": 1,
+    "maxDelay": 4,
+    "flush": 8,
+    "apply": 4,
+    "retry": {
+      "timeout": 180,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 52,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "cut-2",
+        "at": 1382,
+        "kind": "partition",
+        "groups": [
+          [
+            3
+          ],
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      {
+        "id": "claim-9",
+        "at": 1615,
+        "kind": "request",
+        "node": 1,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-9"
+      },
+      {
+        "id": "claim-8",
+        "at": 1627,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-8"
+      },
+      {
+        "id": "peek-10",
+        "at": 2026,
+        "kind": "request",
+        "node": 2,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-10"
+      },
+      {
+        "id": "join-3",
+        "at": 2241,
+        "kind": "heal"
+      },
+      {
+        "id": "cut-4",
+        "at": 2383,
+        "kind": "partition",
+        "groups": [
+          [
+            1
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "join-5",
+        "at": 3066,
+        "kind": "heal"
+      },
+      {
+        "id": "cut-6",
+        "at": 3168,
+        "kind": "partition",
+        "groups": [
+          [
+            3
+          ],
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      {
+        "id": "join-7",
+        "at": 3690,
+        "kind": "heal"
+      },
+      {
+        "id": "closing-11",
+        "at": 4888,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-11"
+      }
+    ],
+    "expect": {
+      "deadline": 5983,
+      "resolve": [
+        "claim-8",
+        "claim-9",
+        "closing-11"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-11",
+      "converge": true
+    }
+  }
+}

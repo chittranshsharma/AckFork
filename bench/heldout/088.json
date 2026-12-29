@@ -1,0 +1,97 @@
+{
+  "baseline": "early",
+  "family": "lost-answers",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "lost-answers 7",
+    "seed": 511001,
+    "nodes": 3,
+    "resource": "bike-41",
+    "horizon": 5381,
+    "minDelay": 12,
+    "maxDelay": 45,
+    "flush": 0,
+    "apply": 0,
+    "retry": {
+      "timeout": 180,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 33,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "claim-5",
+        "at": 485,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-5"
+      },
+      {
+        "id": "claim-6",
+        "at": 501,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-6"
+      },
+      {
+        "id": "mute-2",
+        "at": 782,
+        "kind": "drop-replies",
+        "node": 2,
+        "duration": 430
+      },
+      {
+        "id": "peek-7",
+        "at": 1737,
+        "kind": "request",
+        "node": 2,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-7"
+      },
+      {
+        "id": "stop-3",
+        "at": 1899,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "start-4",
+        "at": 2488,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "closing-8",
+        "at": 3740,
+        "kind": "request",
+        "node": 2,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-8"
+      }
+    ],
+    "expect": {
+      "deadline": 5215,
+      "resolve": [
+        "claim-5",
+        "claim-6",
+        "closing-8"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-8",
+      "converge": true
+    }
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "baseline": "early",
+  "family": "slow-duplicating-links",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "slow-duplicating-links 4",
+    "seed": 900831,
+    "nodes": 3,
+    "resource": "hall-2/row-F/seat-9",
+    "horizon": 6629,
+    "minDelay": 5,
+    "maxDelay": 25,
+    "flush": 20,
+    "apply": 4,
+    "retry": {
+      "timeout": 500,
+      "backoff": 150,
+      "maxAttempts": 30
+    },
+    "actions": [
+      {
+        "id": "link-2",
+        "at": 581,
+        "kind": "degrade",
+        "from": 1,
+        "duration": 709,
+        "loss": 183,
+        "dup": 342,
+        "extra": 232
+      },
+      {
+        "id": "peek-6",
+        "at": 651,
+        "kind": "request",
+        "node": 1,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-6"
+      },
+      {
+        "id": "claim-5",
+        "at": 1083,
+        "kind": "request",
+        "node": 1,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-5"
+      },
+      {
+        "id": "claim-4",
+        "at": 1097,
+        "kind": "request",
+        "node": 1,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-4"
+      },
+      {
+        "id": "link-1",
+        "at": 1209,
+        "kind": "degrade",
+        "from": 3,
+        "duration": 1737,
+        "loss": 45,
+        "dup": 538,
+        "extra": 198
+      },
+      {
+        "id": "handover-3",
+        "at": 1363,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "closing-7",
+        "at": 4643,
+        "kind": "request",
+        "node": 2,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-7"
+      }
+    ],
+    "expect": {
+      "deadline": 6491,
+      "resolve": [
+        "claim-4",
+        "claim-5",
+        "closing-7"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-7",
+      "converge": true
+    }
+  }
+}

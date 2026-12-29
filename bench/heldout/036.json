@@ -1,0 +1,89 @@
+{
+  "baseline": "early",
+  "family": "one-way-loss",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "one-way-loss 9",
+    "seed": 894910,
+    "nodes": 3,
+    "resource": "clinic/slot-0915",
+    "horizon": 6985,
+    "minDelay": 5,
+    "maxDelay": 25,
+    "flush": 8,
+    "apply": 12,
+    "snapshotEvery": 9,
+    "retry": {
+      "timeout": 350,
+      "backoff": 90,
+      "maxAttempts": 40
+    },
+    "actions": [
+      {
+        "id": "claim-5",
+        "at": 644,
+        "kind": "request",
+        "node": 1,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-5"
+      },
+      {
+        "id": "claim-4",
+        "at": 660,
+        "kind": "request",
+        "node": 1,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-4"
+      },
+      {
+        "id": "link-3",
+        "at": 820,
+        "kind": "degrade",
+        "from": 2,
+        "duration": 1024,
+        "loss": 725
+      },
+      {
+        "id": "link-1",
+        "at": 1404,
+        "kind": "degrade",
+        "from": 2,
+        "duration": 912,
+        "loss": 630
+      },
+      {
+        "id": "link-2",
+        "at": 2003,
+        "kind": "degrade",
+        "from": 1,
+        "to": 3,
+        "duration": 905,
+        "loss": 965
+      },
+      {
+        "id": "closing-6",
+        "at": 4767,
+        "kind": "request",
+        "node": 3,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-6"
+      }
+    ],
+    "expect": {
+      "deadline": 6657,
+      "resolve": [
+        "claim-4",
+        "claim-5",
+        "closing-6"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-6",
+      "converge": true
+    }
+  }
+}

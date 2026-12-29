@@ -1,0 +1,114 @@
+{
+  "baseline": "early",
+  "family": "rolling-restarts",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "rolling-restarts 4",
+    "seed": 384091,
+    "nodes": 3,
+    "resource": "bike-41",
+    "horizon": 8326,
+    "minDelay": 5,
+    "maxDelay": 25,
+    "flush": 20,
+    "apply": 12,
+    "retry": {
+      "timeout": 900,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 49,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "stop-2",
+        "at": 612,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "claim-10",
+        "at": 737,
+        "kind": "request",
+        "node": 2,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-10"
+      },
+      {
+        "id": "claim-9",
+        "at": 776,
+        "kind": "request",
+        "node": 2,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-9"
+      },
+      {
+        "id": "start-3",
+        "at": 919,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "stop-4",
+        "at": 943,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "stop-6",
+        "at": 1274,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "start-5",
+        "at": 1298,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "start-7",
+        "at": 1534,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "link-8",
+        "at": 2136,
+        "kind": "degrade",
+        "duration": 358,
+        "loss": 49,
+        "dup": 74,
+        "extra": 35
+      },
+      {
+        "id": "closing-11",
+        "at": 5296,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-11"
+      }
+    ],
+    "expect": {
+      "deadline": 8048,
+      "resolve": [
+        "claim-9",
+        "claim-10",
+        "closing-11"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-11",
+      "converge": true
+    }
+  }
+}

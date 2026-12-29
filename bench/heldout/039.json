@@ -1,0 +1,106 @@
+{
+  "baseline": "early",
+  "family": "slow-duplicating-links",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "slow-duplicating-links 3",
+    "seed": 331522,
+    "nodes": 3,
+    "resource": "hall-2/row-F/seat-9",
+    "horizon": 6900,
+    "minDelay": 5,
+    "maxDelay": 25,
+    "flush": 0,
+    "apply": 12,
+    "retry": {
+      "timeout": 350,
+      "backoff": 90,
+      "maxAttempts": 40
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 9,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "handover-4",
+        "at": 522,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "peek-7",
+        "at": 717,
+        "kind": "request",
+        "node": 3,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-7"
+      },
+      {
+        "id": "claim-5",
+        "at": 1222,
+        "kind": "request",
+        "node": 2,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-5"
+      },
+      {
+        "id": "claim-6",
+        "at": 1248,
+        "kind": "request",
+        "node": 2,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-6"
+      },
+      {
+        "id": "link-3",
+        "at": 1625,
+        "kind": "degrade",
+        "from": 2,
+        "to": 3,
+        "duration": 647,
+        "loss": 150,
+        "dup": 171,
+        "extra": 222
+      },
+      {
+        "id": "link-2",
+        "at": 1746,
+        "kind": "degrade",
+        "from": 3,
+        "to": 2,
+        "duration": 1609,
+        "loss": 61,
+        "dup": 579,
+        "extra": 158
+      },
+      {
+        "id": "closing-8",
+        "at": 5095,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-8"
+      }
+    ],
+    "expect": {
+      "deadline": 6704,
+      "resolve": [
+        "claim-5",
+        "claim-6",
+        "closing-8"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-8",
+      "converge": true
+    }
+  }
+}

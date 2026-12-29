@@ -1,0 +1,132 @@
+{
+  "baseline": "early",
+  "family": "one-way-loss",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "one-way-loss 6",
+    "seed": 234449,
+    "nodes": 5,
+    "resource": "bike-41",
+    "horizon": 5410,
+    "minDelay": 12,
+    "maxDelay": 45,
+    "flush": 20,
+    "apply": 12,
+    "retry": {
+      "timeout": 180,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 11,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "claim-5",
+        "at": 602,
+        "kind": "request",
+        "node": 5,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-5"
+      },
+      {
+        "id": "link-4",
+        "at": 617,
+        "kind": "degrade",
+        "duration": 421,
+        "loss": 49,
+        "dup": 34,
+        "extra": 6
+      },
+      {
+        "id": "claim-7",
+        "at": 753,
+        "kind": "request",
+        "node": 3,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-7"
+      },
+      {
+        "id": "link-2",
+        "at": 831,
+        "kind": "degrade",
+        "from": 4,
+        "duration": 456,
+        "loss": 634
+      },
+      {
+        "id": "peek-8",
+        "at": 971,
+        "kind": "request",
+        "node": 3,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-8"
+      },
+      {
+        "id": "link-3",
+        "at": 1051,
+        "kind": "degrade",
+        "to": 2,
+        "duration": 1340,
+        "loss": 950
+      },
+      {
+        "id": "peek-10",
+        "at": 1206,
+        "kind": "request",
+        "node": 3,
+        "client": "bo",
+        "op": "read",
+        "request": "peek-10"
+      },
+      {
+        "id": "peek-9",
+        "at": 1243,
+        "kind": "request",
+        "node": 5,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-9"
+      },
+      {
+        "id": "claim-6",
+        "at": 1465,
+        "kind": "request",
+        "node": 1,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-6"
+      },
+      {
+        "id": "closing-11",
+        "at": 3857,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-11"
+      }
+    ],
+    "expect": {
+      "deadline": 5162,
+      "resolve": [
+        "claim-5",
+        "claim-6",
+        "claim-7",
+        "closing-11"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-11",
+      "converge": true
+    }
+  }
+}

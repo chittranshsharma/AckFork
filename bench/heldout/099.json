@@ -1,0 +1,109 @@
+{
+  "baseline": "early",
+  "family": "forced-handover",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "forced-handover 9",
+    "seed": 70563,
+    "nodes": 3,
+    "resource": "clinic/slot-0915",
+    "horizon": 5832,
+    "minDelay": 12,
+    "maxDelay": 45,
+    "flush": 20,
+    "apply": 1,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 350,
+      "backoff": 90,
+      "maxAttempts": 40
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 52,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "link-7",
+        "at": 760,
+        "kind": "degrade",
+        "from": 2,
+        "duration": 1230,
+        "loss": 91,
+        "extra": 99
+      },
+      {
+        "id": "handover-4",
+        "at": 770,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "handover-5",
+        "at": 829,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "claim-8",
+        "at": 993,
+        "kind": "request",
+        "node": 1,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-8"
+      },
+      {
+        "id": "handover-2",
+        "at": 1120,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "handover-6",
+        "at": 1185,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "handover-3",
+        "at": 1385,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "claim-9",
+        "at": 1410,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-9"
+      },
+      {
+        "id": "closing-10",
+        "at": 3774,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-10"
+      }
+    ],
+    "expect": {
+      "deadline": 5640,
+      "resolve": [
+        "claim-8",
+        "claim-9",
+        "closing-10"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-10",
+      "converge": true
+    }
+  }
+}

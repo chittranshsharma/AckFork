@@ -1,0 +1,118 @@
+{
+  "baseline": "early",
+  "family": "forced-handover",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "forced-handover 4",
+    "seed": 194273,
+    "nodes": 3,
+    "resource": "clinic/slot-0915",
+    "horizon": 5487,
+    "minDelay": 5,
+    "maxDelay": 25,
+    "flush": 20,
+    "apply": 12,
+    "retry": {
+      "timeout": 180,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 55,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "handover-4",
+        "at": 736,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "handover-3",
+        "at": 807,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "handover-6",
+        "at": 861,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "handover-5",
+        "at": 1255,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "handover-2",
+        "at": 1288,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "claim-10",
+        "at": 1638,
+        "kind": "request",
+        "node": 3,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-10"
+      },
+      {
+        "id": "claim-8",
+        "at": 1654,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-8"
+      },
+      {
+        "id": "claim-9",
+        "at": 1657,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-9"
+      },
+      {
+        "id": "link-7",
+        "at": 2067,
+        "kind": "degrade",
+        "from": 3,
+        "duration": 1135,
+        "loss": 270
+      },
+      {
+        "id": "closing-11",
+        "at": 4364,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-11"
+      }
+    ],
+    "expect": {
+      "deadline": 5351,
+      "resolve": [
+        "claim-8",
+        "claim-9",
+        "claim-10",
+        "closing-11"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-11",
+      "converge": true
+    }
+  }
+}

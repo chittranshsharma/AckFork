@@ -1,0 +1,131 @@
+{
+  "baseline": "stale",
+  "family": "cut-off-branch",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "cut-off-branch 6",
+    "seed": 424832,
+    "nodes": 3,
+    "resource": "hall-2/row-F/seat-9",
+    "horizon": 7185,
+    "minDelay": 1,
+    "maxDelay": 4,
+    "flush": 1,
+    "apply": 1,
+    "retry": {
+      "timeout": 900,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 72,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "cut-2",
+        "at": 388,
+        "kind": "partition",
+        "groups": [
+          [
+            3
+          ],
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      {
+        "id": "look-4",
+        "at": 456,
+        "kind": "request",
+        "node": 3,
+        "client": "gate-screen",
+        "op": "read",
+        "request": "look-4"
+      },
+      {
+        "id": "look-5",
+        "at": 678,
+        "kind": "request",
+        "node": 3,
+        "client": "gate-screen",
+        "op": "read",
+        "request": "look-5"
+      },
+      {
+        "id": "claim-10",
+        "at": 793,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-10"
+      },
+      {
+        "id": "look-6",
+        "at": 900,
+        "kind": "request",
+        "node": 3,
+        "client": "gate-screen",
+        "op": "read",
+        "request": "look-6"
+      },
+      {
+        "id": "claim-9",
+        "at": 977,
+        "kind": "request",
+        "node": 1,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-9"
+      },
+      {
+        "id": "look-7",
+        "at": 1122,
+        "kind": "request",
+        "node": 3,
+        "client": "gate-screen",
+        "op": "read",
+        "request": "look-7"
+      },
+      {
+        "id": "join-3",
+        "at": 1246,
+        "kind": "heal"
+      },
+      {
+        "id": "mute-8",
+        "at": 1534,
+        "kind": "drop-replies",
+        "node": 3,
+        "duration": 89
+      },
+      {
+        "id": "closing-11",
+        "at": 4271,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-11"
+      }
+    ],
+    "expect": {
+      "deadline": 6830,
+      "resolve": [
+        "claim-9",
+        "claim-10",
+        "closing-11"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-11",
+      "converge": true
+    }
+  }
+}

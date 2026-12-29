@@ -1,0 +1,141 @@
+{
+  "baseline": "early",
+  "family": "rolling-restarts",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "rolling-restarts 7",
+    "seed": 634047,
+    "nodes": 5,
+    "resource": "hall-2/row-F/seat-9",
+    "horizon": 5120,
+    "minDelay": 12,
+    "maxDelay": 45,
+    "flush": 20,
+    "apply": 0,
+    "retry": {
+      "timeout": 180,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 6,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "stop-2",
+        "at": 404,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "stop-12",
+        "at": 475,
+        "kind": "crash",
+        "node": 4
+      },
+      {
+        "id": "start-13",
+        "at": 576,
+        "kind": "restart",
+        "node": 4
+      },
+      {
+        "id": "stop-4",
+        "at": 776,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "start-3",
+        "at": 877,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "start-5",
+        "at": 1099,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "stop-6",
+        "at": 1148,
+        "kind": "crash",
+        "node": 4
+      },
+      {
+        "id": "stop-8",
+        "at": 1520,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "start-7",
+        "at": 1655,
+        "kind": "restart",
+        "node": 4
+      },
+      {
+        "id": "start-9",
+        "at": 1827,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "stop-10",
+        "at": 1892,
+        "kind": "crash",
+        "node": 5
+      },
+      {
+        "id": "claim-15",
+        "at": 2135,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-15"
+      },
+      {
+        "id": "claim-14",
+        "at": 2147,
+        "kind": "request",
+        "node": 1,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-14"
+      },
+      {
+        "id": "start-11",
+        "at": 2384,
+        "kind": "restart",
+        "node": 5
+      },
+      {
+        "id": "closing-16",
+        "at": 3904,
+        "kind": "request",
+        "node": 2,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-16"
+      }
+    ],
+    "expect": {
+      "deadline": 4964,
+      "resolve": [
+        "claim-14",
+        "claim-15",
+        "closing-16"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-16",
+      "converge": true
+    }
+  }
+}

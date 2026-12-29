@@ -1,0 +1,127 @@
+{
+  "baseline": "early",
+  "family": "snapshot-churn",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "snapshot-churn 7",
+    "seed": 687972,
+    "nodes": 3,
+    "resource": "hall-2/row-F/seat-9",
+    "horizon": 7135,
+    "minDelay": 5,
+    "maxDelay": 25,
+    "flush": 3,
+    "apply": 12,
+    "snapshotEvery": 4,
+    "retry": {
+      "timeout": 500,
+      "backoff": 150,
+      "maxAttempts": 30
+    },
+    "actions": [
+      {
+        "id": "snapshot-1",
+        "at": 514,
+        "kind": "compact",
+        "node": 1
+      },
+      {
+        "id": "snapshot-2",
+        "at": 685,
+        "kind": "compact",
+        "node": 1
+      },
+      {
+        "id": "peek-10",
+        "at": 925,
+        "kind": "request",
+        "node": 3,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-10"
+      },
+      {
+        "id": "cut-5",
+        "at": 971,
+        "kind": "partition",
+        "groups": [
+          [
+            1
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "claim-7",
+        "at": 1500,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-7"
+      },
+      {
+        "id": "stop-3",
+        "at": 1552,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "claim-8",
+        "at": 1560,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-8"
+      },
+      {
+        "id": "claim-9",
+        "at": 1568,
+        "kind": "request",
+        "node": 2,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-9"
+      },
+      {
+        "id": "join-6",
+        "at": 1787,
+        "kind": "heal"
+      },
+      {
+        "id": "start-4",
+        "at": 2951,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "closing-11",
+        "at": 4848,
+        "kind": "request",
+        "node": 2,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-11"
+      }
+    ],
+    "expect": {
+      "deadline": 6996,
+      "resolve": [
+        "claim-7",
+        "claim-8",
+        "claim-9",
+        "closing-11"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-11",
+      "converge": true
+    }
+  }
+}

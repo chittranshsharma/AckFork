@@ -1,0 +1,134 @@
+{
+  "baseline": "early",
+  "family": "lost-answers",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "lost-answers 1",
+    "seed": 340945,
+    "nodes": 3,
+    "resource": "hall-2/row-F/seat-9",
+    "horizon": 6214,
+    "minDelay": 2,
+    "maxDelay": 12,
+    "flush": 20,
+    "apply": 12,
+    "snapshotEvery": 9,
+    "retry": {
+      "timeout": 500,
+      "backoff": 150,
+      "maxAttempts": 30
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 60,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "claim-7",
+        "at": 588,
+        "kind": "request",
+        "node": 1,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-7"
+      },
+      {
+        "id": "claim-6",
+        "at": 628,
+        "kind": "request",
+        "node": 1,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-6"
+      },
+      {
+        "id": "claim-8",
+        "at": 633,
+        "kind": "request",
+        "node": 1,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-8"
+      },
+      {
+        "id": "peek-11",
+        "at": 651,
+        "kind": "request",
+        "node": 2,
+        "client": "bo",
+        "op": "read",
+        "request": "peek-11"
+      },
+      {
+        "id": "peek-10",
+        "at": 845,
+        "kind": "request",
+        "node": 1,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-10"
+      },
+      {
+        "id": "peek-9",
+        "at": 858,
+        "kind": "request",
+        "node": 2,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-9"
+      },
+      {
+        "id": "mute-2",
+        "at": 1012,
+        "kind": "drop-replies",
+        "node": 1,
+        "duration": 1045
+      },
+      {
+        "id": "mute-3",
+        "at": 1152,
+        "kind": "drop-replies",
+        "node": 2,
+        "duration": 678
+      },
+      {
+        "id": "stop-4",
+        "at": 1261,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "start-5",
+        "at": 1482,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "closing-12",
+        "at": 3894,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-12"
+      }
+    ],
+    "expect": {
+      "deadline": 5882,
+      "resolve": [
+        "claim-6",
+        "claim-7",
+        "claim-8",
+        "closing-12"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-12",
+      "converge": true
+    }
+  }
+}

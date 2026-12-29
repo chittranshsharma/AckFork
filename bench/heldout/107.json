@@ -1,0 +1,130 @@
+{
+  "baseline": "early",
+  "family": "picked-off-messages",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "picked-off-messages 8",
+    "seed": 39948,
+    "nodes": 5,
+    "resource": "clinic/slot-0915",
+    "horizon": 7411,
+    "minDelay": 1,
+    "maxDelay": 4,
+    "flush": 20,
+    "apply": 12,
+    "snapshotEvery": 10,
+    "retry": {
+      "timeout": 900,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "lose-1",
+        "at": 0,
+        "kind": "lose",
+        "from": 4,
+        "to": 5,
+        "nth": 18
+      },
+      {
+        "id": "lose-2",
+        "at": 0,
+        "kind": "lose",
+        "from": 3,
+        "to": 1,
+        "nth": 38
+      },
+      {
+        "id": "lose-3",
+        "at": 0,
+        "kind": "lose",
+        "from": 3,
+        "to": 2,
+        "nth": 43
+      },
+      {
+        "id": "peek-10",
+        "at": 716,
+        "kind": "request",
+        "node": 2,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-10"
+      },
+      {
+        "id": "stop-6",
+        "at": 771,
+        "kind": "crash",
+        "node": 4
+      },
+      {
+        "id": "start-7",
+        "at": 873,
+        "kind": "restart",
+        "node": 4
+      },
+      {
+        "id": "stop-4",
+        "at": 1101,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "start-5",
+        "at": 1483,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "peek-11",
+        "at": 1585,
+        "kind": "request",
+        "node": 5,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-11"
+      },
+      {
+        "id": "claim-8",
+        "at": 1929,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-8"
+      },
+      {
+        "id": "claim-9",
+        "at": 1934,
+        "kind": "request",
+        "node": 2,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-9"
+      },
+      {
+        "id": "closing-12",
+        "at": 4772,
+        "kind": "request",
+        "node": 4,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-12"
+      }
+    ],
+    "expect": {
+      "deadline": 7290,
+      "resolve": [
+        "claim-8",
+        "claim-9",
+        "closing-12"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-12",
+      "converge": true
+    }
+  }
+}

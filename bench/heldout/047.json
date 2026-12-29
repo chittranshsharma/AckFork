@@ -1,0 +1,143 @@
+{
+  "baseline": "early",
+  "family": "five-node",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "five-node 2",
+    "seed": 691446,
+    "nodes": 5,
+    "resource": "bike-41",
+    "horizon": 5446,
+    "minDelay": 1,
+    "maxDelay": 4,
+    "flush": 1,
+    "apply": 1,
+    "retry": {
+      "timeout": 350,
+      "backoff": 90,
+      "maxAttempts": 40
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 62,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "peek-11",
+        "at": 679,
+        "kind": "request",
+        "node": 3,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-11"
+      },
+      {
+        "id": "cut-2",
+        "at": 687,
+        "kind": "partition",
+        "groups": [
+          [
+            4
+          ],
+          [
+            3
+          ],
+          [
+            1,
+            2,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "claim-9",
+        "at": 1050,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-9"
+      },
+      {
+        "id": "join-3",
+        "at": 1257,
+        "kind": "heal"
+      },
+      {
+        "id": "stop-6",
+        "at": 1455,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "cut-4",
+        "at": 1580,
+        "kind": "partition",
+        "groups": [
+          [
+            3
+          ],
+          [
+            1,
+            2,
+            4,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "peek-10",
+        "at": 1656,
+        "kind": "request",
+        "node": 5,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-10"
+      },
+      {
+        "id": "claim-8",
+        "at": 1852,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-8"
+      },
+      {
+        "id": "start-7",
+        "at": 2095,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "join-5",
+        "at": 2163,
+        "kind": "heal"
+      },
+      {
+        "id": "closing-12",
+        "at": 3730,
+        "kind": "request",
+        "node": 5,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-12"
+      }
+    ],
+    "expect": {
+      "deadline": 5283,
+      "resolve": [
+        "claim-8",
+        "claim-9",
+        "closing-12"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-12",
+      "converge": true
+    }
+  }
+}

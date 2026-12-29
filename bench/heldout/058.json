@@ -1,0 +1,231 @@
+{
+  "baseline": "stale",
+  "family": "stale-reader",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "stale-reader 4",
+    "seed": 978430,
+    "nodes": 3,
+    "resource": "clinic/slot-0915",
+    "horizon": 7953,
+    "minDelay": 1,
+    "maxDelay": 4,
+    "flush": 3,
+    "apply": 0,
+    "retry": {
+      "timeout": 900,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 61,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "look-9",
+        "at": 425,
+        "kind": "request",
+        "node": 2,
+        "client": "web-shop",
+        "op": "read",
+        "request": "look-9"
+      },
+      {
+        "id": "peek-21",
+        "at": 483,
+        "kind": "request",
+        "node": 1,
+        "client": "bo",
+        "op": "read",
+        "request": "peek-21"
+      },
+      {
+        "id": "look-12",
+        "at": 574,
+        "kind": "request",
+        "node": 2,
+        "client": "call-desk",
+        "op": "read",
+        "request": "look-12"
+      },
+      {
+        "id": "look-10",
+        "at": 693,
+        "kind": "request",
+        "node": 2,
+        "client": "web-shop",
+        "op": "read",
+        "request": "look-10"
+      },
+      {
+        "id": "look-11",
+        "at": 961,
+        "kind": "request",
+        "node": 2,
+        "client": "web-shop",
+        "op": "read",
+        "request": "look-11"
+      },
+      {
+        "id": "claim-18",
+        "at": 977,
+        "kind": "request",
+        "node": 3,
+        "client": "wei",
+        "op": "reserve",
+        "buyer": "wei",
+        "request": "claim-18"
+      },
+      {
+        "id": "claim-16",
+        "at": 981,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-16"
+      },
+      {
+        "id": "cut-2",
+        "at": 990,
+        "kind": "partition",
+        "groups": [
+          [
+            3
+          ],
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      {
+        "id": "claim-15",
+        "at": 1019,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-15"
+      },
+      {
+        "id": "claim-17",
+        "at": 1090,
+        "kind": "request",
+        "node": 1,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-17"
+      },
+      {
+        "id": "look-6",
+        "at": 1224,
+        "kind": "request",
+        "node": 1,
+        "client": "gate-screen",
+        "op": "read",
+        "request": "look-6"
+      },
+      {
+        "id": "stop-13",
+        "at": 1305,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "peek-20",
+        "at": 1401,
+        "kind": "request",
+        "node": 3,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-20"
+      },
+      {
+        "id": "look-7",
+        "at": 1414,
+        "kind": "request",
+        "node": 1,
+        "client": "gate-screen",
+        "op": "read",
+        "request": "look-7"
+      },
+      {
+        "id": "start-14",
+        "at": 1433,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "look-8",
+        "at": 1604,
+        "kind": "request",
+        "node": 1,
+        "client": "gate-screen",
+        "op": "read",
+        "request": "look-8"
+      },
+      {
+        "id": "join-3",
+        "at": 1843,
+        "kind": "heal"
+      },
+      {
+        "id": "cut-4",
+        "at": 2042,
+        "kind": "partition",
+        "groups": [
+          [
+            1
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "peek-19",
+        "at": 2119,
+        "kind": "request",
+        "node": 3,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-19"
+      },
+      {
+        "id": "join-5",
+        "at": 2373,
+        "kind": "heal"
+      },
+      {
+        "id": "closing-22",
+        "at": 5215,
+        "kind": "request",
+        "node": 3,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-22"
+      }
+    ],
+    "expect": {
+      "deadline": 7684,
+      "resolve": [
+        "claim-15",
+        "claim-16",
+        "claim-17",
+        "claim-18",
+        "closing-22"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-22",
+      "converge": true
+    }
+  }
+}

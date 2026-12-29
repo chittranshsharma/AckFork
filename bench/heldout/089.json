@@ -1,0 +1,130 @@
+{
+  "baseline": "early",
+  "family": "lost-answers",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "lost-answers 8",
+    "seed": 657974,
+    "nodes": 3,
+    "resource": "clinic/slot-0915",
+    "horizon": 5132,
+    "minDelay": 12,
+    "maxDelay": 45,
+    "flush": 20,
+    "apply": 1,
+    "snapshotEvery": 4,
+    "retry": {
+      "timeout": 350,
+      "backoff": 90,
+      "maxAttempts": 40
+    },
+    "actions": [
+      {
+        "id": "peek-11",
+        "at": 585,
+        "kind": "request",
+        "node": 1,
+        "client": "bo",
+        "op": "read",
+        "request": "peek-11"
+      },
+      {
+        "id": "peek-10",
+        "at": 727,
+        "kind": "request",
+        "node": 2,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-10"
+      },
+      {
+        "id": "mute-2",
+        "at": 730,
+        "kind": "drop-replies",
+        "node": 1,
+        "duration": 1102
+      },
+      {
+        "id": "mute-1",
+        "at": 734,
+        "kind": "drop-replies",
+        "node": 1,
+        "duration": 211
+      },
+      {
+        "id": "peek-9",
+        "at": 742,
+        "kind": "request",
+        "node": 1,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-9"
+      },
+      {
+        "id": "mute-3",
+        "at": 827,
+        "kind": "drop-replies",
+        "node": 2,
+        "duration": 1099
+      },
+      {
+        "id": "stop-4",
+        "at": 943,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "claim-7",
+        "at": 946,
+        "kind": "request",
+        "node": 1,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-7"
+      },
+      {
+        "id": "claim-8",
+        "at": 969,
+        "kind": "request",
+        "node": 1,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-8"
+      },
+      {
+        "id": "handover-6",
+        "at": 1056,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "start-5",
+        "at": 1438,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "closing-12",
+        "at": 3488,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-12"
+      }
+    ],
+    "expect": {
+      "deadline": 4809,
+      "resolve": [
+        "claim-7",
+        "claim-8",
+        "closing-12"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-12",
+      "converge": true
+    }
+  }
+}

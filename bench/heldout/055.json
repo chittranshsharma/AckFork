@@ -1,0 +1,164 @@
+{
+  "baseline": "stale",
+  "family": "stale-reader",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "stale-reader 1",
+    "seed": 453339,
+    "nodes": 5,
+    "resource": "flight-882/12C",
+    "horizon": 5437,
+    "minDelay": 2,
+    "maxDelay": 12,
+    "flush": 1,
+    "apply": 0,
+    "retry": {
+      "timeout": 350,
+      "backoff": 90,
+      "maxAttempts": 40
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 78,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "cut-2",
+        "at": 708,
+        "kind": "partition",
+        "groups": [
+          [
+            4
+          ],
+          [
+            1,
+            2,
+            3,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "claim-10",
+        "at": 1006,
+        "kind": "request",
+        "node": 5,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-10"
+      },
+      {
+        "id": "cut-3",
+        "at": 1023,
+        "kind": "partition",
+        "groups": [
+          [
+            5
+          ],
+          [
+            3
+          ],
+          [
+            1,
+            2,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "claim-11",
+        "at": 1029,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-11"
+      },
+      {
+        "id": "claim-12",
+        "at": 1071,
+        "kind": "request",
+        "node": 5,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-12"
+      },
+      {
+        "id": "look-9",
+        "at": 1385,
+        "kind": "request",
+        "node": 3,
+        "client": "call-desk",
+        "op": "read",
+        "request": "look-9"
+      },
+      {
+        "id": "look-5",
+        "at": 1523,
+        "kind": "request",
+        "node": 3,
+        "client": "gate-screen",
+        "op": "read",
+        "request": "look-5"
+      },
+      {
+        "id": "look-6",
+        "at": 1658,
+        "kind": "request",
+        "node": 3,
+        "client": "gate-screen",
+        "op": "read",
+        "request": "look-6"
+      },
+      {
+        "id": "look-7",
+        "at": 1793,
+        "kind": "request",
+        "node": 3,
+        "client": "gate-screen",
+        "op": "read",
+        "request": "look-7"
+      },
+      {
+        "id": "look-8",
+        "at": 1820,
+        "kind": "request",
+        "node": 4,
+        "client": "web-shop",
+        "op": "read",
+        "request": "look-8"
+      },
+      {
+        "id": "join-4",
+        "at": 1961,
+        "kind": "heal"
+      },
+      {
+        "id": "closing-13",
+        "at": 3328,
+        "kind": "request",
+        "node": 5,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-13"
+      }
+    ],
+    "expect": {
+      "deadline": 5117,
+      "resolve": [
+        "claim-10",
+        "claim-11",
+        "claim-12",
+        "closing-13"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-13",
+      "converge": true
+    }
+  }
+}

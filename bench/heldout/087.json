@@ -1,0 +1,115 @@
+{
+  "baseline": "early",
+  "family": "lost-answers",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "lost-answers 6",
+    "seed": 85506,
+    "nodes": 3,
+    "resource": "bike-41",
+    "horizon": 8169,
+    "minDelay": 2,
+    "maxDelay": 12,
+    "flush": 20,
+    "apply": 0,
+    "retry": {
+      "timeout": 900,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "mute-1",
+        "at": 888,
+        "kind": "drop-replies",
+        "node": 1,
+        "duration": 1086
+      },
+      {
+        "id": "stop-2",
+        "at": 1043,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "handover-4",
+        "at": 1067,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "claim-6",
+        "at": 1073,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-6"
+      },
+      {
+        "id": "claim-5",
+        "at": 1079,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-5"
+      },
+      {
+        "id": "peek-7",
+        "at": 1453,
+        "kind": "request",
+        "node": 1,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-7"
+      },
+      {
+        "id": "start-3",
+        "at": 1660,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "peek-9",
+        "at": 1660,
+        "kind": "request",
+        "node": 1,
+        "client": "bo",
+        "op": "read",
+        "request": "peek-9"
+      },
+      {
+        "id": "peek-8",
+        "at": 1721,
+        "kind": "request",
+        "node": 3,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-8"
+      },
+      {
+        "id": "closing-10",
+        "at": 4830,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-10"
+      }
+    ],
+    "expect": {
+      "deadline": 7811,
+      "resolve": [
+        "claim-5",
+        "claim-6",
+        "closing-10"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-10",
+      "converge": true
+    }
+  }
+}

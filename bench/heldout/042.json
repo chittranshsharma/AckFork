@@ -1,0 +1,98 @@
+{
+  "baseline": "early",
+  "family": "slow-duplicating-links",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "slow-duplicating-links 6",
+    "seed": 354519,
+    "nodes": 3,
+    "resource": "bike-41",
+    "horizon": 7799,
+    "minDelay": 5,
+    "maxDelay": 25,
+    "flush": 1,
+    "apply": 0,
+    "retry": {
+      "timeout": 900,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "link-2",
+        "at": 621,
+        "kind": "degrade",
+        "from": 1,
+        "duration": 1635,
+        "loss": 114,
+        "dup": 430,
+        "extra": 165
+      },
+      {
+        "id": "peek-6",
+        "at": 773,
+        "kind": "request",
+        "node": 3,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-6"
+      },
+      {
+        "id": "claim-5",
+        "at": 1014,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-5"
+      },
+      {
+        "id": "claim-4",
+        "at": 1028,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-4"
+      },
+      {
+        "id": "handover-3",
+        "at": 1053,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "link-1",
+        "at": 1131,
+        "kind": "degrade",
+        "from": 1,
+        "duration": 1535,
+        "loss": 41,
+        "dup": 323,
+        "extra": 188
+      },
+      {
+        "id": "closing-7",
+        "at": 4986,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-7"
+      }
+    ],
+    "expect": {
+      "deadline": 7657,
+      "resolve": [
+        "claim-4",
+        "claim-5",
+        "closing-7"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-7",
+      "converge": true
+    }
+  }
+}

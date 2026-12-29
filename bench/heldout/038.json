@@ -1,0 +1,139 @@
+{
+  "baseline": "early",
+  "family": "slow-duplicating-links",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "slow-duplicating-links 2",
+    "seed": 171920,
+    "nodes": 3,
+    "resource": "clinic/slot-0915",
+    "horizon": 7002,
+    "minDelay": 12,
+    "maxDelay": 45,
+    "flush": 20,
+    "apply": 0,
+    "retry": {
+      "timeout": 350,
+      "backoff": 90,
+      "maxAttempts": 40
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 28,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "handover-6",
+        "at": 466,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "peek-11",
+        "at": 890,
+        "kind": "request",
+        "node": 2,
+        "client": "bo",
+        "op": "read",
+        "request": "peek-11"
+      },
+      {
+        "id": "peek-10",
+        "at": 1009,
+        "kind": "request",
+        "node": 3,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-10"
+      },
+      {
+        "id": "peek-9",
+        "at": 1040,
+        "kind": "request",
+        "node": 3,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-9"
+      },
+      {
+        "id": "link-3",
+        "at": 1096,
+        "kind": "degrade",
+        "from": 3,
+        "duration": 811,
+        "loss": 83,
+        "dup": 516,
+        "extra": 195
+      },
+      {
+        "id": "claim-8",
+        "at": 1193,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-8"
+      },
+      {
+        "id": "link-2",
+        "at": 1211,
+        "kind": "degrade",
+        "from": 3,
+        "duration": 1785,
+        "loss": 10,
+        "dup": 324,
+        "extra": 193
+      },
+      {
+        "id": "link-4",
+        "at": 1217,
+        "kind": "degrade",
+        "from": 2,
+        "to": 3,
+        "duration": 1754,
+        "loss": 133,
+        "dup": 318,
+        "extra": 210
+      },
+      {
+        "id": "claim-7",
+        "at": 1224,
+        "kind": "request",
+        "node": 2,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-7"
+      },
+      {
+        "id": "handover-5",
+        "at": 1256,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "closing-12",
+        "at": 4845,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-12"
+      }
+    ],
+    "expect": {
+      "deadline": 6733,
+      "resolve": [
+        "claim-7",
+        "claim-8",
+        "closing-12"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-12",
+      "converge": true
+    }
+  }
+}

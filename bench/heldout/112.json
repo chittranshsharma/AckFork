@@ -1,0 +1,133 @@
+{
+  "baseline": "early",
+  "family": "pile-up",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "pile-up 4",
+    "seed": 984471,
+    "nodes": 5,
+    "resource": "clinic/slot-0915",
+    "horizon": 6362,
+    "minDelay": 2,
+    "maxDelay": 12,
+    "flush": 3,
+    "apply": 4,
+    "retry": {
+      "timeout": 500,
+      "backoff": 150,
+      "maxAttempts": 30
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 28,
+        "kind": "campaign",
+        "node": 5
+      },
+      {
+        "id": "cut-2",
+        "at": 786,
+        "kind": "partition",
+        "groups": [
+          [
+            5
+          ],
+          [
+            4
+          ],
+          [
+            1,
+            2,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "claim-10",
+        "at": 792,
+        "kind": "request",
+        "node": 3,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-10"
+      },
+      {
+        "id": "mute-7",
+        "at": 838,
+        "kind": "drop-replies",
+        "node": 1,
+        "duration": 287
+      },
+      {
+        "id": "claim-8",
+        "at": 1034,
+        "kind": "request",
+        "node": 1,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-8"
+      },
+      {
+        "id": "join-3",
+        "at": 1173,
+        "kind": "heal"
+      },
+      {
+        "id": "stop-4",
+        "at": 1222,
+        "kind": "crash",
+        "node": 5,
+        "point": "after-apply"
+      },
+      {
+        "id": "claim-9",
+        "at": 1344,
+        "kind": "request",
+        "node": 5,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-9"
+      },
+      {
+        "id": "start-5",
+        "at": 1720,
+        "kind": "restart",
+        "node": 5
+      },
+      {
+        "id": "link-6",
+        "at": 1819,
+        "kind": "degrade",
+        "from": 2,
+        "duration": 568,
+        "loss": 164,
+        "dup": 25,
+        "extra": 100
+      },
+      {
+        "id": "closing-11",
+        "at": 4361,
+        "kind": "request",
+        "node": 2,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-11"
+      }
+    ],
+    "expect": {
+      "deadline": 6013,
+      "resolve": [
+        "claim-8",
+        "claim-9",
+        "claim-10",
+        "closing-11"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-11",
+      "converge": true
+    }
+  }
+}

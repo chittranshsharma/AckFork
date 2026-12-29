@@ -1,0 +1,161 @@
+{
+  "baseline": "early",
+  "family": "split-twice",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "split-twice 7",
+    "seed": 554952,
+    "nodes": 5,
+    "resource": "clinic/slot-0915",
+    "horizon": 5875,
+    "minDelay": 5,
+    "maxDelay": 25,
+    "flush": 0,
+    "apply": 0,
+    "snapshotEvery": 10,
+    "retry": {
+      "timeout": 350,
+      "backoff": 90,
+      "maxAttempts": 40
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 34,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "peek-10",
+        "at": 464,
+        "kind": "request",
+        "node": 2,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-10"
+      },
+      {
+        "id": "cut-2",
+        "at": 495,
+        "kind": "partition",
+        "groups": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            4,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "peek-12",
+        "at": 807,
+        "kind": "request",
+        "node": 5,
+        "client": "bo",
+        "op": "read",
+        "request": "peek-12"
+      },
+      {
+        "id": "join-3",
+        "at": 809,
+        "kind": "heal"
+      },
+      {
+        "id": "cut-4",
+        "at": 1162,
+        "kind": "partition",
+        "groups": [
+          [
+            5
+          ],
+          [
+            1,
+            2,
+            3,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "claim-8",
+        "at": 1584,
+        "kind": "request",
+        "node": 5,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-8"
+      },
+      {
+        "id": "peek-11",
+        "at": 1613,
+        "kind": "request",
+        "node": 1,
+        "client": "sam",
+        "op": "read",
+        "request": "peek-11"
+      },
+      {
+        "id": "claim-9",
+        "at": 1621,
+        "kind": "request",
+        "node": 3,
+        "client": "wei",
+        "op": "reserve",
+        "buyer": "wei",
+        "request": "claim-9"
+      },
+      {
+        "id": "claim-6",
+        "at": 1643,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-6"
+      },
+      {
+        "id": "claim-7",
+        "at": 1698,
+        "kind": "request",
+        "node": 1,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-7"
+      },
+      {
+        "id": "join-5",
+        "at": 1858,
+        "kind": "heal"
+      },
+      {
+        "id": "closing-13",
+        "at": 3750,
+        "kind": "request",
+        "node": 2,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-13"
+      }
+    ],
+    "expect": {
+      "deadline": 5609,
+      "resolve": [
+        "claim-6",
+        "claim-7",
+        "claim-8",
+        "claim-9",
+        "closing-13"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-13",
+      "converge": true
+    }
+  }
+}

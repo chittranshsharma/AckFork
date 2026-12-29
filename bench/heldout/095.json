@@ -1,0 +1,123 @@
+{
+  "baseline": "early",
+  "family": "forced-handover",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "forced-handover 5",
+    "seed": 435654,
+    "nodes": 3,
+    "resource": "flight-882/12C",
+    "horizon": 7973,
+    "minDelay": 12,
+    "maxDelay": 45,
+    "flush": 0,
+    "apply": 12,
+    "retry": {
+      "timeout": 900,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 47,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "handover-6",
+        "at": 745,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "handover-2",
+        "at": 978,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "link-7",
+        "at": 1138,
+        "kind": "degrade",
+        "from": 2,
+        "duration": 866,
+        "loss": 355,
+        "extra": 50
+      },
+      {
+        "id": "peek-11",
+        "at": 1141,
+        "kind": "request",
+        "node": 1,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-11"
+      },
+      {
+        "id": "handover-5",
+        "at": 1333,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "handover-4",
+        "at": 1545,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "handover-3",
+        "at": 1573,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "claim-10",
+        "at": 1921,
+        "kind": "request",
+        "node": 3,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-10"
+      },
+      {
+        "id": "claim-9",
+        "at": 1983,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-9"
+      },
+      {
+        "id": "snapshot-8",
+        "at": 2246,
+        "kind": "compact",
+        "node": 3
+      },
+      {
+        "id": "closing-12",
+        "at": 5046,
+        "kind": "request",
+        "node": 1,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-12"
+      }
+    ],
+    "expect": {
+      "deadline": 7764,
+      "resolve": [
+        "claim-9",
+        "claim-10",
+        "closing-12"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-12",
+      "converge": true
+    }
+  }
+}

@@ -1,0 +1,4 @@
+{"type":"envelope","schema":"ackfork.history/v1","experiment":"example-incomplete","contract":{"id":"one-shot-claim/v1","resource":"show-01/A17","initial":"free","capacity":1},"provenance":{"kind":"synthetic","source":"hand-written example"},"ordering":{"source":"single-monotonic-recorder"},"window":{"complete":true,"closedWorld":true}}
+{"type":"invoke","id":"o1","ord":1,"client":"asha","op":"reserve","resource":"show-01/A17","buyer":"asha","request":"req-asha","attempt":"req-asha#1"}
+{"type":"observe","id":"o2","ord":2,"request":"req-asha","attempt":"req-asha#1","result":"confirmed","owner":"asha","receipt":"rcpt-asha"}
+{"type":"invoke","id":"o3","ord":3,"client":"kabir","op":"reserve","resource":"show-01/A17","buyer":"kabir","request":"req-kabir","attempt":"req-kabir#1"}

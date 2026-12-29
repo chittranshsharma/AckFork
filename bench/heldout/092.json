@@ -1,0 +1,128 @@
+{
+  "baseline": "early",
+  "family": "forced-handover",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "forced-handover 2",
+    "seed": 286576,
+    "nodes": 3,
+    "resource": "hall-2/row-F/seat-9",
+    "horizon": 5764,
+    "minDelay": 2,
+    "maxDelay": 12,
+    "flush": 0,
+    "apply": 1,
+    "retry": {
+      "timeout": 500,
+      "backoff": 150,
+      "maxAttempts": 30
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 22,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "link-7",
+        "at": 460,
+        "kind": "degrade",
+        "from": 1,
+        "duration": 402,
+        "loss": 311,
+        "extra": 129
+      },
+      {
+        "id": "handover-4",
+        "at": 478,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "handover-3",
+        "at": 548,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "handover-5",
+        "at": 558,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "peek-11",
+        "at": 993,
+        "kind": "request",
+        "node": 2,
+        "client": "olga",
+        "op": "read",
+        "request": "peek-11"
+      },
+      {
+        "id": "handover-2",
+        "at": 1111,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "claim-10",
+        "at": 1111,
+        "kind": "request",
+        "node": 3,
+        "client": "ines",
+        "op": "reserve",
+        "buyer": "ines",
+        "request": "claim-10"
+      },
+      {
+        "id": "claim-8",
+        "at": 1145,
+        "kind": "request",
+        "node": 1,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-8"
+      },
+      {
+        "id": "claim-9",
+        "at": 1156,
+        "kind": "request",
+        "node": 1,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-9"
+      },
+      {
+        "id": "handover-6",
+        "at": 1426,
+        "kind": "campaign",
+        "node": 2
+      },
+      {
+        "id": "closing-12",
+        "at": 3579,
+        "kind": "request",
+        "node": 2,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-12"
+      }
+    ],
+    "expect": {
+      "deadline": 5523,
+      "resolve": [
+        "claim-8",
+        "claim-9",
+        "claim-10",
+        "closing-12"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-12",
+      "converge": true
+    }
+  }
+}

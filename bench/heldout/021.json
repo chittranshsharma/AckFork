@@ -1,0 +1,90 @@
+{
+  "baseline": "early",
+  "family": "durable-crash",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "durable-crash 3",
+    "seed": 472917,
+    "nodes": 5,
+    "resource": "flight-882/12C",
+    "horizon": 5019,
+    "minDelay": 5,
+    "maxDelay": 25,
+    "flush": 8,
+    "apply": 4,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 350,
+      "backoff": 90,
+      "maxAttempts": 40
+    },
+    "actions": [
+      {
+        "id": "stop-1",
+        "at": 509,
+        "kind": "crash",
+        "node": 3,
+        "point": "after-snapshot-flush"
+      },
+      {
+        "id": "stop-3",
+        "at": 1058,
+        "kind": "crash",
+        "node": 2,
+        "point": "before-snapshot-flush"
+      },
+      {
+        "id": "start-2",
+        "at": 1188,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "claim-5",
+        "at": 1429,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-5"
+      },
+      {
+        "id": "claim-6",
+        "at": 1453,
+        "kind": "request",
+        "node": 4,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-6"
+      },
+      {
+        "id": "start-4",
+        "at": 1641,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "closing-7",
+        "at": 3104,
+        "kind": "request",
+        "node": 2,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-7"
+      }
+    ],
+    "expect": {
+      "deadline": 4866,
+      "resolve": [
+        "claim-5",
+        "claim-6",
+        "closing-7"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-7",
+      "converge": true
+    }
+  }
+}

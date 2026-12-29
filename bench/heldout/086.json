@@ -1,0 +1,95 @@
+{
+  "baseline": "early",
+  "family": "lost-answers",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "lost-answers 5",
+    "seed": 226312,
+    "nodes": 3,
+    "resource": "flight-882/12C",
+    "horizon": 7440,
+    "minDelay": 12,
+    "maxDelay": 45,
+    "flush": 0,
+    "apply": 0,
+    "retry": {
+      "timeout": 900,
+      "backoff": 60,
+      "maxAttempts": 50
+    },
+    "actions": [
+      {
+        "id": "handover-1",
+        "at": 21,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "mute-2",
+        "at": 683,
+        "kind": "drop-replies",
+        "node": 3,
+        "duration": 398
+      },
+      {
+        "id": "stop-3",
+        "at": 1054,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "claim-7",
+        "at": 1135,
+        "kind": "request",
+        "node": 2,
+        "client": "tomas",
+        "op": "reserve",
+        "buyer": "tomas",
+        "request": "claim-7"
+      },
+      {
+        "id": "claim-6",
+        "at": 1159,
+        "kind": "request",
+        "node": 3,
+        "client": "noor",
+        "op": "reserve",
+        "buyer": "noor",
+        "request": "claim-6"
+      },
+      {
+        "id": "start-4",
+        "at": 1291,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "mute-5",
+        "at": 1744,
+        "kind": "drop-replies",
+        "node": 3,
+        "duration": 148
+      },
+      {
+        "id": "closing-8",
+        "at": 4434,
+        "kind": "request",
+        "node": 3,
+        "client": "auditor",
+        "op": "read",
+        "request": "closing-8"
+      }
+    ],
+    "expect": {
+      "deadline": 7289,
+      "resolve": [
+        "claim-6",
+        "claim-7",
+        "closing-8"
+      ],
+      "confirmed": 1,
+      "finalRead": "closing-8",
+      "converge": true
+    }
+  }
+}
