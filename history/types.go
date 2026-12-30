@@ -115,13 +115,15 @@ type Gap struct {
 // Attempt is one transport attempt. Conflicting replies stay visible here even
 // after attempts are grouped into a logical operation.
 type Attempt struct {
-	ID       string   `json:"id"`
-	Request  string   `json:"request"`
-	Op       string   `json:"op"`
-	Buyer    string   `json:"buyer,omitempty"`
-	Invoked  string   `json:"invoked,omitempty"`
-	Observed []string `json:"observed"`
-	Results  []string `json:"results"`
+	InvocationOrdinal int64    `json:"-"` // sort external recordings independently of line order
+	Client            string   `json:"-"` // from the invocation, used to cross-check external schedules
+	ID                string   `json:"id"`
+	Request           string   `json:"request"`
+	Op                string   `json:"op"`
+	Buyer             string   `json:"buyer,omitempty"`
+	Invoked           string   `json:"invoked,omitempty"`
+	Observed          []string `json:"observed"`
+	Results           []string `json:"results"`
 }
 
 type Operation struct {

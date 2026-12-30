@@ -381,7 +381,7 @@ func TestRecipeValidation(t *testing.T) {
 	for name, edit := range map[string][2]string{
 		"unknown action": {`"kind":"heal"`, `"kind":"exec"`},
 		"unknown field":  {`"kind":"heal"`, `"kind":"heal","command":"rm"`},
-		"schema":         {`recipe/v1`, `recipe/v2`},
+		"schema":         {`recipe/v1`, `recipe/v3`},
 		"node range":     {`"node":2`, `"node":9`},
 		"partition gap":  {`[2,3]`, `[2]`},
 		"huge horizon":   {`"horizon":2000`, `"horizon":2000000`},

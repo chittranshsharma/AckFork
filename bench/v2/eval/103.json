@@ -1,0 +1,138 @@
+{
+ "baseline": "lost-write",
+ "family": "disk-failure",
+ "recipe": {
+  "schema": "ackfork.recipe/v2",
+  "name": "lost-write disk-failure 42",
+  "seed": 1178280367714854,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 30,
+    "kind": "campaign",
+    "node": 1
+   },
+   {
+    "id": "stop-3",
+    "at": 157,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "claim-asha",
+    "at": 253,
+    "kind": "request",
+    "node": 1,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "disk",
+    "at": 271,
+    "kind": "fail-disk",
+    "node": 2
+   },
+   {
+    "id": "stop-1",
+    "at": 467,
+    "kind": "crash",
+    "node": 1
+   },
+   {
+    "id": "reboot",
+    "at": 518,
+    "kind": "reboot",
+    "node": 2
+   },
+   {
+    "id": "extra-2",
+    "at": 679,
+    "kind": "drop-replies",
+    "node": 1,
+    "duration": 158
+   },
+   {
+    "id": "start-3",
+    "at": 736,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "look-1",
+    "at": 826,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "extra-1",
+    "at": 1111,
+    "kind": "lose",
+    "from": 1,
+    "to": 2,
+    "nth": 13
+   },
+   {
+    "id": "start-1",
+    "at": 1203,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "claim-kabir",
+    "at": 1574,
+    "kind": "request",
+    "node": 2,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "extra-3",
+    "at": 1892,
+    "kind": "request",
+    "node": 2,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-3"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

@@ -1,28 +1,39 @@
 package history
 
+import "slices"
+
 // precedes returns the trusted happened-before relation between records.
 // Without a shared recorder, only call-to-reply and declared edges count.
 func (f *File) precedes() func(a, b Row) bool {
 	if f.Envelope.Ordering.Source == OrderRecorder {
 		return func(a, b Row) bool { return a.Ord < b.Ord }
 	}
-	next := f.successors()
-	reach := map[string]map[string]bool{}
+	place := make(map[string]int, len(f.Rows))
+	for i, r := range f.Rows {
+		place[r.ID] = i
+	}
+	next := make([][]int, len(f.Rows))
+	for id, after := range f.successors() {
+		for _, x := range after {
+			next[place[id]] = append(next[place[id]], place[x])
+		}
+	}
+	reach := make([][]bool, len(f.Rows)) // 25 MB at the row limit
 	return func(a, b Row) bool {
-		if reach[a.ID] == nil {
-			seen := map[string]bool{}
-			todo := append([]string(nil), next[a.ID]...)
+		from := place[a.ID]
+		if reach[from] == nil {
+			seen, todo := make([]bool, len(f.Rows)), slices.Clone(next[from])
 			for len(todo) > 0 {
-				id := todo[len(todo)-1]
+				i := todo[len(todo)-1]
 				todo = todo[:len(todo)-1]
-				if !seen[id] {
-					seen[id] = true
-					todo = append(todo, next[id]...)
+				if !seen[i] {
+					seen[i] = true
+					todo = append(todo, next[i]...)
 				}
 			}
-			reach[a.ID] = seen
+			reach[from] = seen
 		}
-		return reach[a.ID][b.ID]
+		return reach[from][place[b.ID]]
 	}
 }
 

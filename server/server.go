@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"ackfork/api"
+	"ackfork/evidence"
+	"ackfork/external"
 	"ackfork/history"
 	"ackfork/review"
 )
@@ -47,8 +49,12 @@ func New(g *api.Engine, site fs.FS) http.Handler {
 		}
 		limit := int64(1 << 20)
 		switch r.PathValue("path") {
-		case "verify", "trace":
+		case "verify", "assure":
+			limit = evidence.MaxSealed + 1<<16
+		case "trace":
 			limit = review.MaxCase
+		case "external":
+			limit = external.MaxEvidence
 		case "audit":
 			limit = history.MaxRows * 512
 		}
@@ -63,12 +69,15 @@ func New(g *api.Engine, site fs.FS) http.Handler {
 		case <-r.Context().Done():
 			return
 		}
-		v, err := g.Handle(r.PathValue("path"), body)
+		v, err := g.Handle(r.Context(), r.PathValue("path"), body)
 		if err != nil {
 			var e *api.Error
 			if errors.As(err, &e) {
 				fail(w, http.StatusBadRequest, e.Msg)
 				return
+			}
+			if r.Context().Err() != nil {
+				return // the page left or pressed Stop
 			}
 			log.Printf("%s: %v", r.URL.Path, err)
 			fail(w, http.StatusInternalServerError, "the engine failed, see the terminal")

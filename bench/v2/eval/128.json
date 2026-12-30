@@ -1,0 +1,116 @@
+{
+ "baseline": "parked",
+ "family": "leader-change",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "parked leader-change 56",
+  "seed": 456850338421054,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 19,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "split-all",
+    "at": 216,
+    "kind": "partition",
+    "groups": [
+     [
+      1
+     ],
+     [
+      2
+     ],
+     [
+      3
+     ]
+    ]
+   },
+   {
+    "id": "claim-asha",
+    "at": 528,
+    "kind": "request",
+    "node": 3,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "heal",
+    "at": 804,
+    "kind": "heal"
+   },
+   {
+    "id": "claim-kabir",
+    "at": 865,
+    "kind": "request",
+    "node": 2,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "extra-1",
+    "at": 921,
+    "kind": "lose",
+    "from": 1,
+    "to": 2,
+    "nth": 12
+   },
+   {
+    "id": "look-1",
+    "at": 1306,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "extra-2",
+    "at": 1729,
+    "kind": "request",
+    "node": 1,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-2"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

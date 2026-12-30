@@ -34,30 +34,35 @@ type Supply struct {
 const KeepSeed = "keep-seed"
 
 // Strategies in the order they are reported.
-var Strategies = []string{KeepSeed, review.BaselineOnly, review.RecoveryAware, review.Paired}
+var Strategies = []string{KeepSeed, review.BaselineOnly, review.RecoveryAware, review.Paired, review.Hybrid}
 
 // ShrinkRow is one strategy on one case. Search runs count against the limit.
 // Verify runs happen afterwards, the same for every strategy.
 type ShrinkRow struct {
-	Set        string `json:"set"`
-	Family     string `json:"family"`
-	Case       string `json:"case"`
-	Baseline   string `json:"baseline"`
-	Strategy   string `json:"strategy"`
-	Calls      int    `json:"callLimit"`
-	WallMillis int64  `json:"wallLimitMillis"`
-	Before     int    `json:"actionsBefore"`
-	After      int    `json:"actionsAfter"`
-	Search     int    `json:"searchRuns"`
-	Verify     int    `json:"verifyRuns"`
-	SameRule   bool   `json:"sameRule"`
-	SameHarm   bool   `json:"sameCustomers"` // the same clients were told the same wrong things
-	NewHarm    int    `json:"newHarm"`       // harm to clients that the original did not show
-	ValidPair  bool   `json:"validPair"`     // and the candidate is still a verified fix
-	OneMinimal bool   `json:"oneMinimal"`
-	Decision   string `json:"decision"`
-	Micros     int64  `json:"searchMicros"`
-	Error      string `json:"error,omitempty"`
+	Set        string          `json:"set"`
+	Family     string          `json:"family"`
+	Case       string          `json:"case"`
+	Baseline   string          `json:"baseline"`
+	Strategy   string          `json:"strategy"`
+	Calls      int             `json:"callLimit"`
+	WallMillis int64           `json:"wallLimitMillis"`
+	Before     int             `json:"actionsBefore"`
+	After      int             `json:"actionsAfter"`
+	EventsFrom int             `json:"eventsBefore"`
+	EventsTo   int             `json:"eventsAfter"`
+	Search     int             `json:"searchRuns"`
+	Verify     int             `json:"verifyRuns"`
+	Claims     bool            `json:"claimsFix"` // the strategy itself says its result is a verified fix
+	Stop       string          `json:"stop,omitempty"`
+	Account    *review.Account `json:"account,omitempty"`
+	SameRule   bool            `json:"sameRule"`
+	SameHarm   bool            `json:"sameCustomers"` // the same clients were told the same wrong things
+	NewHarm    int             `json:"newHarm"`       // harm to clients that the original did not show
+	ValidPair  bool            `json:"validPair"`     // and the candidate is still a verified fix
+	OneMinimal bool            `json:"oneMinimal"`
+	Decision   string          `json:"decision"`
+	Micros     int64           `json:"searchMicros"`
+	Error      string          `json:"error,omitempty"`
 }
 
 type counter struct {
@@ -121,28 +126,45 @@ func Shrink(f Failure, strategy string, l review.Limits) ShrinkRow {
 			return row
 		}
 		small, row.OneMinimal, row.After = d.Reduced, d.OneMinimal, len(d.Reduced.Actions)
+		row.Stop, row.Account = d.Stop, d.Account
+		row.Claims = strategy == review.Paired || d.Account != nil && d.Account.Verified
 	}
+	settle(f, small, &row)
+	return row
+}
+
+// Settle judges a smaller recipe that some other reducer found, in the same way.
+func Settle(f Failure, tool string, small lab.Recipe) ShrinkRow {
+	row := ShrinkRow{Set: f.Set, Family: f.Family, Case: f.Recipe.Name, Baseline: f.Baseline, Strategy: tool, Before: len(f.Recipe.Actions), After: len(small.Actions)}
+	settle(f, small, &row)
+	return row
+}
+
+// Versions returns the two sides of a failure, counting their runs in n.
+func (f Failure) Versions(n *int) (baseline, candidate review.Runner) { return pair(f.Baseline, n) }
+
+func settle(f Failure, small lab.Recipe, row *ShrinkRow) {
 	b, c := pair(f.Baseline, &row.Verify)
 	before, err := b.Run(f.Recipe)
 	if err != nil {
 		row.Error = err.Error()
-		return row
+		return
 	}
 	v := review.Compare(small, b, c)
 	row.Decision = v.Decision
 	if v.Traces[0] == nil {
 		row.Error = strings.Join(v.Reasons, " ")
-		return row
+		return
 	}
+	row.EventsFrom, row.EventsTo = len(before.Events), len(v.Traces[0].Events)
 	row.SameRule = broke(before) != "" && broke(before) == broke(v.Traces[0])
-	row.SameHarm = sameHarm(before.History, v.Traces[0].History)
+	row.SameHarm = sameHarm(before, v.Traces[0])
 	for _, h := range harms(v.Traces[0].History) {
 		if !slices.ContainsFunc(harms(before.History), func(x harm) bool { return x.what == h.what }) {
 			row.NewHarm++
 		}
 	}
 	row.ValidPair = row.SameHarm && v.Decision == review.Fixed
-	return row
 }
 
 func broke(t *lab.Trace) string {
@@ -150,6 +172,9 @@ func broke(t *lab.Trace) string {
 		if f.Breaks {
 			return f.Rule
 		}
+	}
+	if len(leftBehind(t)) > 0 {
+		return review.Stranded
 	}
 	return ""
 }
@@ -172,6 +197,9 @@ func harms(h history.File) (out []harm) {
 			continue
 		}
 		c := call[r.Attempt]
+		if r.Result == "confirmed" && c.Buyer != "" && r.Owner != c.Buyer {
+			out = append(out, harm{"a receipt for someone else: " + c.Buyer + "/" + r.Request + " got " + r.Owner + "/" + r.Receipt, []string{r.Request}})
+		}
 		if r.Result == "confirmed" {
 			known := false
 			for _, x := range receipts {
@@ -206,24 +234,78 @@ func harms(h history.File) (out []harm) {
 			owned = append(owned, r)
 		}
 	}
+	// With every claim answered and no receipt anywhere, each refusal was wrong.
+	if len(receipts) == 0 {
+		refused := []harm{}
+		for _, c := range h.Rows {
+			if c.Type != "invoke" || c.Op != "reserve" {
+				continue
+			}
+			x, ok := answer[c.Buyer+"/"+c.Request]
+			if !ok {
+				return
+			}
+			if x.Result == "occupied" {
+				refused = append(refused, harm{"refused a seat nobody got: " + c.Buyer + "/" + c.Request, []string{c.Request}})
+			}
+		}
+		out = append(out, refused...)
+	}
 	return
 }
 
-// sameHarm reports whether the harm behind the auditor's first finding on the
-// original is still there, for the same clients.
-func sameHarm(before, after history.File) bool {
+// leftBehind lists claims and required reads with no answer by the deadline although a request
+// first sent after them was answered in time.
+func leftBehind(t *lab.Trace) (out []harm) {
+	tick := map[string]int{}
+	for _, e := range t.Events {
+		tick[fmt.Sprintf("e%d", e.Seq)] = e.At
+	}
+	sent, name, inTime := map[string]int64{}, map[string]string{}, map[string]bool{}
+	last := int64(0)
+	for _, r := range t.History.Rows {
+		if at, ok := sent[r.Request]; r.Type == "invoke" && (!ok || r.Ord < at) {
+			sent[r.Request], name[r.Request] = r.Ord, r.Client
+		}
+	}
+	for _, r := range t.History.Rows {
+		if r.Type == "observe" && slices.Contains([]string{"confirmed", "occupied", "conflict", "free", "owned"}, r.Result) && tick[r.ID] <= t.Recipe.Expect.Deadline {
+			inTime[r.Request], last = true, max(last, sent[r.Request])
+		}
+	}
+	for _, a := range t.Recipe.Actions {
+		if at, ok := sent[a.Request]; ok && a.Kind == "request" && (a.Op == "reserve" || slices.Contains(t.Recipe.Expect.Resolve, a.Request)) && !inTime[a.Request] && at < last {
+			out = append(out, harm{"left behind: " + name[a.Request] + "/" + a.Request, []string{a.Request}})
+		}
+	}
+	return
+}
+
+// sameHarm reports whether the harm behind the original's first finding is still
+// there, for the same clients.
+func sameHarm(before, after *lab.Trace) bool {
 	var named []string
-	for _, f := range history.Audit(&before).Findings {
+	for _, f := range history.Audit(&before.History).Findings {
 		if f.Breaks {
 			named = f.Requests
 			break
 		}
 	}
-	for _, h := range harms(before) {
-		if slices.ContainsFunc(h.requests, func(q string) bool { return !slices.Contains(named, q) }) {
-			continue
+	was, is := harms(before.History), harms(after.History)
+	if named == nil { // the contract held, so the failure is a request left behind
+		was, is = leftBehind(before), leftBehind(after)
+		for _, h := range was {
+			named = append(named, h.requests...)
 		}
-		return slices.ContainsFunc(harms(after), func(x harm) bool { return x.what == h.what })
+	}
+	same := func(h harm) bool { return slices.ContainsFunc(is, func(x harm) bool { return x.what == h.what }) }
+	if len(was) > 0 && strings.HasPrefix(was[0].what, "left behind") {
+		return !slices.ContainsFunc(was, func(h harm) bool { return !same(h) })
+	}
+	for _, h := range was {
+		if !slices.ContainsFunc(h.requests, func(q string) bool { return !slices.Contains(named, q) }) {
+			return same(h)
+		}
 	}
 	return false
 }

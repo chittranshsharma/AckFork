@@ -2,6 +2,7 @@ package review
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"ackfork/history"
@@ -79,10 +80,8 @@ func Compare(r lab.Recipe, baseline, candidate Runner) *Review {
 		return v
 	}
 	v.Controls = controls(r, candidate)
-	for _, k := range v.Controls {
-		if !k.OK {
-			return give(ControlFailed, "Control %q failed: %s", k.Name, k.Text)
-		}
+	if why := failed(v.Controls); why != "" {
+		return give(ControlFailed, "%s", why)
 	}
 	return v
 }
@@ -97,8 +96,10 @@ func decide(b, c *Side) (string, string) {
 			return NotComparable, "An external input could not be applied: " + strings.Join(s.Evidence.Notes, "; ") + "."
 		}
 	}
-	bad, broken := b.breaking(), c.breaking()
+	bad, broken := b.Failure(), c.breaking()
 	switch {
+	case bad != nil && bad.Rule == Stranded && c.Progress.Stranded != nil && broken == nil:
+		return StillFailing, "Both versions leave a request behind: " + c.Progress.Stranded.Text
 	case broken != nil && bad == nil:
 		return Regressed, "Only the candidate breaks the contract: " + broken.Text
 	case broken != nil && bad.Rule == broken.Rule:
@@ -109,6 +110,8 @@ func decide(b, c *Side) (string, string) {
 		return Inconclusive, "The candidate's history does not support a verdict."
 	case c.Progress.Status == "failed":
 		return Stalled, "The candidate shows no contradiction, but it did not do its job: " + c.Progress.firstFailure()
+	case len(c.Contract.Unresolved) > 0: // also a request that the recipe does not ask about
+		return Stalled, "The candidate shows no contradiction, but it never answered " + strings.Join(c.Contract.Unresolved, ", ") + "."
 	case c.Invariants.Status == "violation":
 		return Different, "The candidate broke a protocol invariant: " + strings.Join(c.Invariants.Notes, "; ")
 	case c.Invariants.Status != "passed" || c.Evidence.Status != "complete":
@@ -120,13 +123,53 @@ func decide(b, c *Side) (string, string) {
 	case bad == nil:
 		return BothLegal, "Neither version breaks the contract here, so this case demonstrates no fix."
 	}
+	if bad.Rule == Stranded {
+		return Fixed, "The baseline leaves a request behind. The candidate keeps the contract and answers everyone in time."
+	}
 	return Fixed, "The baseline breaks the contract. The candidate keeps it and answers everyone in time."
+}
+
+// Signoff is the only headline a case may carry. Both verdicts stay visible.
+type Signoff struct {
+	OK      bool   `json:"ok"`
+	Full    string `json:"full"`
+	Reduced string `json:"reduced,omitempty"`
+	Text    string `json:"text"`
+}
+
+// SignOff combines the full case with its reduction, if there is one. The full
+// case decides first: a smaller case can lose the evidence against a candidate.
+func SignOff(full, small *Review) Signoff {
+	s := Signoff{Full: full.Decision}
+	if small != nil {
+		s.Reduced = small.Decision
+	}
+	switch {
+	case full.Decision != Fixed && s.Reduced == Fixed:
+		s.Text = "Not a fix. The full case is " + full.Decision + ". Only the reduced case passes, because it lost the evidence against the candidate."
+	case full.Decision != Fixed:
+		s.Text = "Not a fix. The full case is " + full.Decision + "."
+	case small != nil && small.Decision != Fixed:
+		s.Text = "The full case shows a fix, the reduced one is " + small.Decision + ". Do not present the reduced case as evidence."
+	default:
+		s.OK, s.Text = true, "Every case that was run shows the fix."
+	}
+	return s
 }
 
 func (p Progress) firstFailure() string {
 	for _, k := range p.Checks {
 		if !k.OK {
 			return k.Text
+		}
+	}
+	return ""
+}
+
+func failed(ran []Control) string {
+	for _, k := range ran {
+		if !k.OK {
+			return fmt.Sprintf("Control %q failed: %s", k.Name, k.Text)
 		}
 	}
 	return ""
@@ -148,12 +191,24 @@ type controlRun struct {
 }
 
 func controlRuns(r lab.Recipe) []controlRun {
-	return []controlRun{{"no faults", lab.Calm(r)}, {"claims swapped", swapped(r)}, {"next seed", neighbor(r)}}
+	return []controlRun{{"no faults", calm(r)}, {"claims swapped", swapped(r)}, {"next seed", neighbor(r)}}
+}
+
+// calm is the run without faults. Requests that a branch added belong to it too.
+func calm(r lab.Recipe) lab.Recipe {
+	r.Actions = slices.Clone(r.Actions)
+	for _, c := range r.Cuts {
+		for _, a := range c.Do {
+			a.At = c.At
+			r.Actions = append(r.Actions, a)
+		}
+	}
+	return lab.Calm(r)
 }
 
 // swapped is the healthy run with the first two claims trading places.
 func swapped(r lab.Recipe) lab.Recipe {
-	r = lab.Calm(r)
+	r = calm(r)
 	var claims []int
 	for i, a := range r.Actions {
 		if a.Op == "reserve" {

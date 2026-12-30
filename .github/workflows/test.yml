@@ -23,6 +23,15 @@ jobs:
       - if: runner.os == 'Windows'
         shell: powershell
         run: ./scripts/verify.ps1
+  reproducible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: 1.27.5 } # web/dist was built with exactly these two
+      - uses: actions/setup-node@v4
+        with: { node-version: 24.16.0 }
+      - run: go run ./scripts/repro -out "$RUNNER_TEMP/repro.json" # two fresh folders, and web/dist, byte for byte
   web:
     runs-on: ubuntu-latest
     defaults:

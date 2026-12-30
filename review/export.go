@@ -71,11 +71,11 @@ func Export(name string, v, small *Review) (*Exported, error) {
 	if !buildID.MatchString(b) || !buildID.MatchString(c) {
 		return nil, fmt.Errorf("build IDs %q and %q cannot be named in a test", b, c)
 	}
-	x := &Exported{Slug: name, fixture: Fixture{Schema: FixtureSchema, Name: name, Rule: v.Baseline.breaking().Rule, Baseline: b, Candidate: c, Full: v.Recipe}}
+	x := &Exported{Slug: name, fixture: Fixture{Schema: FixtureSchema, Name: name, Rule: v.Baseline.Failure().Rule, Baseline: b, Candidate: c, Full: v.Recipe}}
 	x.fixture.Swapped, x.fixture.Neighbor = swapped(v.Recipe), neighbor(v.Recipe)
 	if small != nil {
 		if small.Decision != Fixed {
-			return nil, fmt.Errorf("the reduced case is %q, so its test would fail on the fix too. Reduce with the paired strategy", small.Decision)
+			return nil, fmt.Errorf("the reduced case is %q, so its test would fail on the fix too. Reduce with the paired or the hybrid strategy", small.Decision)
 		}
 		x.fixture.Reduced = &small.Recipe
 	}
@@ -91,10 +91,18 @@ func Export(name string, v, small *Review) (*Exported, error) {
 	x.Files = map[string]string{
 		dir + "/regression_test.go": testSource,
 		dir + "/fixture.json":       string(js) + "\n",
-		dir + "/README.md": fmt.Sprintf("# %s\n\nCopy this folder into an AckFork checkout, then run the same test against either build.\n\n```sh\n# passes\n%s\n\n# fails with: contract violated [%s]\n%s\n```\n\nPowerShell: `$env:ACKFORK_TARGET=\"%s\"; go test -count=1 ./%s`\n",
-			name, x.Commands[0], x.fixture.Rule, x.Commands[1], b, dir),
+		dir + "/README.md": fmt.Sprintf("# %s\n\nCopy this folder into an AckFork checkout, then run the same test against either build.\n\n```sh\n# passes\n%s\n\n# fails with: %s\n%s\n```\n\nPowerShell: `$env:ACKFORK_TARGET=\"%s\"; go test -count=1 ./%s`\n",
+			name, x.Commands[0], says(x.fixture.Rule), x.Commands[1], b, dir),
 	}
 	return x, nil
+}
+
+// says is how a failing test reports a rule.
+func says(rule string) string {
+	if rule == Stranded {
+		return "progress failed [" + rule + "]"
+	}
+	return "contract violated [" + rule + "]"
 }
 
 // Write places the files under a module root that holds the source of both builds.
@@ -155,7 +163,7 @@ func (x *Exported) Verify(root string) ([]Outcome, error) {
 	}
 	var all []Outcome
 	for _, c := range []struct{ target, want string }{
-		{x.fixture.Baseline, "contract violated [" + x.fixture.Rule + "]"},
+		{x.fixture.Baseline, says(x.fixture.Rule)},
 		{x.fixture.Candidate, ""},
 		{"silent", "progress failed"},
 		{"refuse", "contract violated ["},

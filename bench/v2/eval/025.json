@@ -1,0 +1,178 @@
+{
+ "baseline": "stale",
+ "family": "isolated-leader",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "stale isolated-leader 134",
+  "seed": 3761509596489743,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 11,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "split",
+    "at": 295,
+    "kind": "partition",
+    "groups": [
+     [
+      2
+     ],
+     [
+      1,
+      3
+     ]
+    ]
+   },
+   {
+    "id": "claim-asha",
+    "at": 361,
+    "kind": "request",
+    "node": 2,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "claim-kabir",
+    "at": 587,
+    "kind": "request",
+    "node": 1,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "extra-6",
+    "at": 743,
+    "kind": "request",
+    "node": 2,
+    "client": "gate-screen",
+    "op": "read",
+    "request": "extra-6"
+   },
+   {
+    "id": "heal",
+    "at": 825,
+    "kind": "heal"
+   },
+   {
+    "id": "extra-1",
+    "at": 929,
+    "kind": "partition",
+    "groups": [
+     [
+      1
+     ],
+     [
+      2,
+      3
+     ]
+    ]
+   },
+   {
+    "id": "extra-7",
+    "at": 932,
+    "kind": "request",
+    "node": 2,
+    "client": "gate-screen",
+    "op": "read",
+    "request": "extra-7"
+   },
+   {
+    "id": "look-1",
+    "at": 1103,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "extra-8",
+    "at": 1121,
+    "kind": "request",
+    "node": 2,
+    "client": "gate-screen",
+    "op": "read",
+    "request": "extra-8"
+   },
+   {
+    "id": "extra-2",
+    "at": 1137,
+    "kind": "partition",
+    "groups": [
+     [
+      2
+     ],
+     [
+      1,
+      3
+     ]
+    ]
+   },
+   {
+    "id": "extra-4",
+    "at": 1159,
+    "kind": "crash",
+    "node": 2
+   },
+   {
+    "id": "extra-3",
+    "at": 1253,
+    "kind": "heal"
+   },
+   {
+    "id": "extra-9",
+    "at": 1310,
+    "kind": "request",
+    "node": 2,
+    "client": "gate-screen",
+    "op": "read",
+    "request": "extra-9"
+   },
+   {
+    "id": "extra-5",
+    "at": 1325,
+    "kind": "restart",
+    "node": 2
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

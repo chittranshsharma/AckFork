@@ -1,6 +1,8 @@
 package review
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,8 +38,8 @@ func TestReductionReportsElapsedTime(t *testing.T) {
 func TestEveryEngineRunIsCounted(t *testing.T) {
 	generated, _ := FirstFailure("mixed", 1, 50, policy("early"), policy("safe"))
 	for _, r := range []lab.Recipe{recipe(t, "last-seat"), recipe(t, "needs-heal"), recipe(t, "no-fault"), generated} {
-		for _, strategy := range []string{BaselineOnly, RecoveryAware, Paired} {
-			for _, budget := range []int{0, 1, 2, 3, 7, 1000} {
+		for _, strategy := range Strategies {
+			for _, budget := range []int{0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 1000} {
 				n := 0
 				d := Reduce(r, counted{policy("early"), &n, 0}, counted{policy("safe"), &n, 0}, strategy, Limits{Calls: budget})
 				if d.Calls != n {
@@ -188,5 +190,34 @@ func TestRecoveryAwareCanKeepTheWrongHeal(t *testing.T) {
 	}
 	if d := Compare(pair.Reduced, b, c).Decision; d != Fixed {
 		t.Fatalf("paired reduction gives %s", d)
+	}
+}
+
+// crashing stops working after a number of runs, like a build that dies.
+type crashing struct {
+	Runner
+	left *int
+}
+
+func (c crashing) Run(r lab.Recipe) (*lab.Trace, error) {
+	if *c.left--; *c.left < 0 {
+		return nil, errors.New("the build crashed")
+	}
+	return c.Runner.Run(r)
+}
+
+// An input that seems needed because a build crashed is not shown to be needed.
+func TestACrashIsNotAReasonToKeepAnInput(t *testing.T) {
+	r, _ := lab.Scenario("last-seat")
+	for _, strategy := range Strategies {
+		left := 3
+		early, safe := policy("early"), policy("safe")
+		d := Reduce(r, crashing{early, &left}, crashing{safe, &left}, strategy, Limits{Calls: 600})
+		if left >= 0 {
+			t.Fatalf("%s: nothing crashed, %d left", strategy, left)
+		}
+		if d.OneMinimal || d.Error == "" && !strings.Contains(d.Stop, "the build crashed") {
+			t.Errorf("%s: one-minimal %v, %q %q", strategy, d.OneMinimal, d.Stop, d.Error)
+		}
 	}
 }

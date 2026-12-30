@@ -2,6 +2,7 @@ package bench
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,6 +23,35 @@ func TestHeldOutCorpusIsTheFrozenOne(t *testing.T) {
 	for _, c := range cases {
 		if c.Set != "held-out" || c.Recipe.Validate() != nil {
 			t.Errorf("%+v", c)
+		}
+	}
+}
+
+// The version 2 sets were frozen before the hybrid reducer was written.
+func TestVersion2SetsAreTheFrozenOnes(t *testing.T) {
+	seen := map[string]string{}
+	for _, c := range []struct {
+		dir, sum string
+		n        int
+	}{
+		{"heldout", frozen, 117},
+		{"v2/dev", "00763a634321d8c5e24067b8b0cb89c6631d420bb7cd3fd6ef54288fb45c9dc9", 63},
+		{"v2/eval", "40de5ab6c93b515d79a10837b148d8a1086cc44f310fb97294492f78a9a6a97f", 128},
+	} {
+		cases, sum, err := LoadCorpus(c.dir)
+		if err != nil || sum != c.sum || len(cases) != c.n {
+			t.Fatalf("%s: %d cases, manifest %s, %v", c.dir, len(cases), sum, err)
+		}
+		for _, x := range cases {
+			x.Recipe.Name, x.Recipe.Note = "", ""
+			b, err := json.Marshal(x.Recipe)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if old := seen[string(b)]; old != "" {
+				t.Errorf("%s and %s share a schedule", old, c.dir)
+			}
+			seen[string(b)] = c.dir
 		}
 	}
 }

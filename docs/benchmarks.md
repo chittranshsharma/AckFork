@@ -1,5 +1,113 @@
 # Measurements
 
+Version 2 first, then version 1 as it was published. Counts do not depend on the machine, because the lab is deterministic. Times do.
+
+```sh
+go run ./scripts/check -full     # everything on this page, one command
+```
+
+# Version 2
+
+Machine: Intel i7-14700KF, 28 logical processors, 32 GB, Windows 11, go1.27.5, Node 24.16. Measured 30 December 2026. Raw lines are in [evidence/v2](evidence/v2).
+
+## Version 2 reduction
+
+```sh
+go run ./scripts/reduction -out reduction.jsonl bench/v2/eval                    # runs it
+go run ./scripts/reduction -from docs/evidence/v2/reduction-eval.jsonl           # the tables from the raw lines
+```
+
+The rules, the sets and the condition for a new default were [written down first](v2-evaluation.md). 128 failures of seven kinds, limit of 400 runs:
+
+| Strategy | Valid pairs | False fix claims | New harm | Actions left of 1,779 | Runs | Runs with the outside check | Search time, median sum |
+|---|---|---|---|---|---|---|---|
+| baseline-only | 93 of 128 | 0 | 4 | 844 | 2,844 | 3,766 | 8.6 s |
+| recovery-aware | 127 of 128 | 0 | 2 | 907 | **2,801** | 3,822 | 9.4 s |
+| paired | 128 of 128 | 0 | 2 | 873 | 5,953 | 6,977 | 19.4 s |
+| **hybrid** | 128 of 128 | 0 | 2 | 872 | 3,856 | 4,880 | 13.2 s |
+
+**Hybrid beat paired and did not beat the cheap rule on cost.**
+
+- Against paired it needed 35.2% fewer runs for the same guarantee: fewer in 105 cases, the same in 2, **more in 21**. The median case saved 14 runs.
+- Against recovery-aware it needed **37.7% more** runs, more in 107 of 128 cases, 9 in the median case. For that it kept the one comparison that recovery-aware lost (`parked`, `leader-change 12`) and left fewer actions in 35 cases, more in 1.
+- All four conditions held, so hybrid is the default. `recovery-aware` remains the choice when runs are expensive and the result is reviewed afterwards anyway.
+
+Where hybrid is weak, from the same raw lines:
+
+- The 21 cases in which it cost more than paired: 11 `forgetful`, 6 `lost-write`, 4 `parked`. On `forgetful` it saves 11% in all.
+- In one case, `forgetful rolling-restart 39`, it left one action more than paired.
+- "False fix claims: 0" says little about `baseline-only` and `recovery-aware`. They make no claim about the fix, so they cannot make a false one.
+- 100 of the 128 cases come from the five new faults, on schedules drawn toward the situation in which that fault shows. They are not a sample of real failures.
+- That the rules were written first and the set was run once is our word. The repository cannot prove it. What can be checked is that the corpus and its generator still give the same bytes.
+
+How it works: it guesses with the cheap rule, then asks the full question about the result. If the answer is no, it walks back along the accepted steps until it is yes. Then it tries every remaining removal with the full question, and checks the final case once more with nothing reused.
+
+| Limit | baseline-only | recovery-aware | paired | hybrid |
+|---|---|---|---|---|
+| 40 runs: valid, actions left, runs | 93, 857, 2,677 | 127, 918, 2,718 | 128, 1,033, 4,241 | 128, 888, 3,387 |
+| 100 runs | 93, 844, 2,844 | 127, 907, 2,801 | 128, 877, 5,916 | 128, 872, 3,856 |
+| 400 runs | 93, 844, 2,844 | 127, 907, 2,801 | 128, 873, 5,953 | 128, 872, 3,856 |
+
+By fault, 400 runs. Each cell is valid pairs and runs.
+
+| Fault | Cases | baseline-only | recovery-aware | paired | hybrid |
+|---|---|---|---|---|---|
+| early | 20 | 4, 186 | 20, 344 | 20, 919 | 20, 444 |
+| stale | 8 | 0, 174 | 8, 241 | 8, 530 | 8, 240 |
+| forgetful | 20 | 15, 665 | 20, 586 | 20, 1,033 | 20, 919 |
+| crossed | 20 | 19, 127 | 20, 163 | 20, 563 | 20, 250 |
+| stale-install | 20 | 19, 592 | 20, 474 | 20, 1,026 | 20, 582 |
+| lost-write | 20 | 20, 734 | 20, 682 | 20, 1,173 | 20, 936 |
+| parked | 20 | 16, 366 | 19, 311 | 20, 709 | 20, 485 |
+
+The older set of 117 failures, used here only to see that nothing got worse: the three old strategies gave the same 81, 117 and 117 valid pairs with the same 1,203, 1,563 and 3,898 runs as in version 1. Hybrid gave 117 with 2,219 runs, 43.1% fewer than paired and 42.0% more than recovery-aware. It added new harm in 5 cases, paired in 4.
+
+## Exact branches
+
+```sh
+go run ./scripts/travel -out travel.jsonl
+```
+
+420 branches at an exact event of 140 runs. Every branch from a checkpoint had the same digest as one computed from the recipe alone.
+
+| | Median | 95th percentile |
+|---|---|---|
+| Work from a checkpoint, units | 499 | 944 |
+| Work from the start, units | 963 | 1,076 |
+| Time from a checkpoint | 3.2 ms | 5.0 ms |
+| Time from the start | 4.0 ms | 5.5 ms |
+| Memory of one run and its checkpoints | 1.4 MB | 1.5 MB |
+
+**Checkpoints save half of the work and only a fifth of the time**, because these runs are short and copying state costs something too. They are kept for long runs and for stepping back and forth. A run keeps up to 64 checkpoints, 1.6 MB at most in this set, and 8 runs are kept. A run with very much pending work gets fewer. A run that is no longer in memory is computed again, and the answer says so (`restore.mode` is `cold`).
+
+## Real service
+
+30 runs per version and mode of a small SQLite service. With a barrier, v1 failed 30 of 30 times and v2 never. Without one, v1 failed 29 of 30 times. [Details](external-services.md#measured).
+
+## Other tools
+
+Upstream Porcupine never contradicted AckFork in 3,328 histories and was about three times faster on histories that keep the contract. On long ones that break it, AckFork was faster, because a direct rule finds the contradiction before a search does. picire's ddmin needed **fewer** runs than AckFork's paired strategy with the same question. [Details, and where to prefer them](comparison.md).
+
+## Broken on purpose, version 2
+
+```sh
+go run ./scripts/mutate
+```
+
+82 single-rule changes: the 28 of version 1 and 54 for the new faults, rules, branches, commands, outside services and sealed evidence. The tests of the package caught all of them.
+
+## Page
+
+```sh
+cd web && npm run e2e     # CHROME_PATH names an installed Chrome, otherwise Playwright's Chromium is used
+```
+
+44 of 44 browser tests passed in Chrome 159, against the local server and the static site. On a run of 5,174 events, one step took 5.6 ms from key press to frame in the median and 161 ms at the 95th percentile, with four browsers working at once. Steps that redraw the whole timeline are the slow ones.
+
+# Version 1
+
+Published on 30 December 2026 and kept as it was, negative results included.
+
 Machine: 2 virtual cores of a shared Intel Xeon at 2.1 GHz, Linux, go1.27.5, Node 22.24, Chromium 1243. Measured 30 December 2026. Timings on your machine will differ. Counts will not, because the lab is deterministic.
 
 Raw output is in [evidence/](evidence/).
@@ -182,7 +290,7 @@ How to read this:
 - **Failure-only reduction is not always bad.** It kept the comparison in 81 of 117 held-out cases and lost none in seven families. It fails where the failure needs a partition and the fix needs the heal.
 - **A short limit hurts paired reduction most.** At 100 ms it proved 8 of 117 held-out cases minimal, against 70 for recovery-aware.
 - **Paired reduction has a guarantee, the cheap rule does not.** Its result passed the review by construction. The cheap rule can keep the wrong heal: when a second, later heal exists, it may drop the first. `TestRecoveryAwareCanKeepTheWrongHeal` pins one such case. In a search aimed at that weakness, 3 of 189 usable schedules fooled it.
-- **Which to use:** recovery-aware when runs are expensive, because the command reviews the smaller case afterwards and says so if it is no longer a fix. Paired when the result has to be right the first time. Paired is still the default.
+- **Which to use:** recovery-aware when runs are expensive, because the command reviews the smaller case afterwards and says so if it is no longer a fix. Paired when the result has to be right the first time. Paired was the default in version 1.
 
 ### Where usable failures exist
 
@@ -243,6 +351,6 @@ Playwright against the built app. The long trace has 5,174 events with heartbeat
 
 ## Not measured
 
-- No comparison with another tool. None was installed or run.
+- Version 1 was not compared with another tool. [Version 2 was](comparison.md).
 - No usability. Nobody outside the project has tried it.
 - No real network, clock skew or power cut.

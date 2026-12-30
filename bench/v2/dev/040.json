@@ -1,0 +1,121 @@
+{
+ "baseline": "stale-install",
+ "family": "lagging-replica",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "stale-install lagging-replica 26",
+  "seed": 2940508400124453,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "snapshotEvery": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 9,
+    "kind": "campaign",
+    "node": 3
+   },
+   {
+    "id": "stop-2",
+    "at": 251,
+    "kind": "crash",
+    "node": 2
+   },
+   {
+    "id": "claim-asha",
+    "at": 273,
+    "kind": "request",
+    "node": 3,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "look-1",
+    "at": 520,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "extra-1",
+    "at": 531,
+    "kind": "drop-replies",
+    "node": 2,
+    "duration": 69
+   },
+   {
+    "id": "start-2",
+    "at": 846,
+    "kind": "restart",
+    "node": 2
+   },
+   {
+    "id": "extra-3",
+    "at": 1025,
+    "kind": "request",
+    "node": 1,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-3"
+   },
+   {
+    "id": "extra-2",
+    "at": 1166,
+    "kind": "lose",
+    "from": 3,
+    "to": 1,
+    "nth": 36
+   },
+   {
+    "id": "elect-late",
+    "at": 1491,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "claim-kabir",
+    "at": 1948,
+    "kind": "request",
+    "node": 1,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

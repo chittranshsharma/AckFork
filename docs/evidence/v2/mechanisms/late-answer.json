@@ -1,0 +1,270 @@
+{
+  "auditOfTheRecordingAlone": {
+    "schema": "ackfork.audit/v1",
+    "status": "violation",
+    "experiment": "lab",
+    "resource": "show-01/A17",
+    "contract": "violated",
+    "completion": "resolved",
+    "evidence": "complete",
+    "findings": [
+      {
+        "rule": "conflicting-replies",
+        "breaks": true,
+        "records": [
+          "e225",
+          "e272"
+        ],
+        "requests": [
+          "req-asha"
+        ],
+        "text": "asha was told occupied by asha, then confirmed (A17-67A1C3), for the same request."
+      }
+    ],
+    "gaps": [],
+    "unresolved": [],
+    "attempts": [
+      {
+        "id": "claim-asha#1",
+        "request": "req-asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "invoked": "e62",
+        "observed": [
+          "e191",
+          "e272"
+        ],
+        "results": [
+          "timeout",
+          "confirmed"
+        ]
+      },
+      {
+        "id": "claim-asha#2",
+        "request": "req-asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "invoked": "e194",
+        "observed": [
+          "e201"
+        ],
+        "results": [
+          "retry"
+        ]
+      },
+      {
+        "id": "claim-asha#3",
+        "request": "req-asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "invoked": "e204",
+        "observed": [
+          "e225"
+        ],
+        "results": [
+          "occupied"
+        ]
+      },
+      {
+        "id": "final-read#1",
+        "request": "final-read",
+        "op": "read",
+        "invoked": "e332",
+        "observed": [
+          "e335"
+        ],
+        "results": [
+          "retry"
+        ]
+      },
+      {
+        "id": "final-read#2",
+        "request": "final-read",
+        "op": "read",
+        "invoked": "e338",
+        "observed": [
+          "e370"
+        ],
+        "results": [
+          "owned"
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "id": "req-asha",
+        "kind": "reserve",
+        "request": "req-asha",
+        "buyer": "asha",
+        "result": "occupied",
+        "owner": "asha",
+        "attempts": [
+          "claim-asha#1",
+          "claim-asha#2",
+          "claim-asha#3"
+        ],
+        "call": 62,
+        "return": 225
+      },
+      {
+        "id": "final-read#1",
+        "kind": "read",
+        "request": "final-read",
+        "result": "unresolved",
+        "attempts": [
+          "final-read#1"
+        ],
+        "call": 332
+      },
+      {
+        "id": "final-read#2",
+        "kind": "read",
+        "request": "final-read",
+        "result": "owned",
+        "owner": "asha",
+        "attempts": [
+          "final-read#2"
+        ],
+        "call": 338,
+        "return": 370
+      }
+    ],
+    "checker": {
+      "engines": [
+        "direct contradiction"
+      ],
+      "operations": 3
+    }
+  },
+  "correctVersion": "no problem found",
+  "finding": {
+    "rule": "conflicting-replies",
+    "breaks": true,
+    "records": [
+      "e225",
+      "e272"
+    ],
+    "requests": [
+      "req-asha"
+    ],
+    "text": "asha was told occupied by asha, then confirmed (A17-67A1C3), for the same request."
+  },
+  "mechanism": {
+    "policy": "forgetful",
+    "cause": "Snapshots leave out the table of finished requests.",
+    "trigger": "The first answer is late, the client retries, and the retry reaches a restarted node.",
+    "fix": "The table is part of the replicated state and travels in the snapshot.",
+    "family": "rolling-restart",
+    "scenario": "late-answer",
+    "rule": "conflicting-replies",
+    "without": [
+      "stop-a",
+      "start-a",
+      "stop-b",
+      "start-b",
+      "stop-c",
+      "start-c"
+    ]
+  },
+  "problem": "contract violated [conflicting-replies]: asha was told occupied by asha, then confirmed (A17-67A1C3), for the same request.",
+  "recipe": {
+    "schema": "ackfork.recipe/v2",
+    "name": "late-answer",
+    "note": "The first answer is slow. The client retries, and both answers arrive.",
+    "seed": 5,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "slow-a",
+        "at": 200,
+        "kind": "slow-replies",
+        "node": 1,
+        "duration": 60,
+        "extra": 900
+      },
+      {
+        "id": "claim-asha",
+        "at": 210,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "stop-a",
+        "at": 300,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "start-a",
+        "at": 360,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "stop-b",
+        "at": 400,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "start-b",
+        "at": 460,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "stop-c",
+        "at": 500,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "start-c",
+        "at": 560,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  }
+}

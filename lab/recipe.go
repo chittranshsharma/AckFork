@@ -9,16 +9,23 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"sort"
 )
 
 const (
 	RecipeSchema = "ackfork.recipe/v1"
-	MaxHorizon   = 20000
-	MaxActions   = 200
-	MaxEvents    = 40000
-	MaxCells     = 400000 // log cells over all recorded views
-	MaxRecipe    = 256 << 10
+	// RecipeSchema2 adds branch points. A recipe without any stays at v1, so its
+	// bytes and its digest are what they always were.
+	RecipeSchema2 = "ackfork.recipe/v2"
+	MaxCuts       = 16
+	MaxEdits      = 32
+
+	MaxHorizon = 20000
+	MaxActions = 200
+	MaxEvents  = 40000
+	MaxCells   = 400000 // log cells over all recorded views
+	MaxRecipe  = 256 << 10
 )
 
 // Recipe is the complete external input of a run. Ticks are virtual milliseconds.
@@ -38,6 +45,7 @@ type Recipe struct {
 	Retry         Retry    `json:"retry"`
 	Actions       []Action `json:"actions"`
 	Expect        Expect   `json:"expect"`
+	Cuts          []Cut    `json:"cuts,omitempty"`
 	Parent        *Parent  `json:"parent,omitempty"`
 }
 
@@ -83,9 +91,37 @@ type Expect struct {
 type Parent struct {
 	Digest string `json:"digest"`
 	At     int    `json:"at"`
+	Seq    int    `json:"seq,omitempty"`  // a branch between two events: the event chosen in the parent
+	Side   string `json:"side,omitempty"` // before or after it
+	Event  string `json:"event,omitempty"`
+}
+
+// Cut changes a run at one exact point. Unit counts the work done before it, so
+// the point is found again without the parent. Events and Prefix describe what
+// was recorded up to there. If they do not match, the cut is skipped and the run
+// says so, because the change would mean something else.
+type Cut struct {
+	Unit   int      `json:"unit"`
+	Events int      `json:"events"`
+	Prefix string   `json:"prefix"`
+	At     int      `json:"at"`
+	Edits  []Edit   `json:"edits,omitempty"` // to work that is already under way
+	Do     []Action `json:"do,omitempty"`    // inputs at this instant, after the edits
+}
+
+// Edit changes one pending item. Item is a Pending ID.
+type Edit struct {
+	Op    string `json:"op"` // now | hold | lose
+	Item  string `json:"item"`
+	Until int    `json:"until,omitempty"` // hold: the new tick
 }
 
 var crashPoints = map[string]bool{"": true, "before-flush": true, "after-flush": true, "after-apply": true, "before-snapshot-flush": true, "after-snapshot-flush": true}
+
+// newKinds came with recipe schema 2.
+var newKinds = map[string]bool{"fail-disk": true, "slow-replies": true, "reboot": true}
+
+var hash = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 var label = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._/#+-]{0,63}$`)
 
@@ -103,14 +139,23 @@ func DecodeRecipe(b []byte) (Recipe, error) {
 	if _, err := d.Token(); err != io.EOF {
 		return r, fmt.Errorf("recipe: trailing data")
 	}
+	if r.Actions == nil {
+		r.Actions = []Action{} // readers of the JSON expect a list
+	}
 	return r, r.Validate()
 }
 
 func (r *Recipe) Validate() error {
 	in := func(v, lo, hi int) bool { return v >= lo && v <= hi }
 	switch {
-	case r.Schema != RecipeSchema:
-		return fmt.Errorf("recipe schema %q, this build runs %q", r.Schema, RecipeSchema)
+	case r.Schema != RecipeSchema && r.Schema != RecipeSchema2:
+		return fmt.Errorf("recipe schema %q, this build runs %q and %q", r.Schema, RecipeSchema, RecipeSchema2)
+	case r.Schema == RecipeSchema && len(r.Cuts) > 0:
+		return fmt.Errorf("branch points need recipe schema %q", RecipeSchema2)
+	case r.Schema == RecipeSchema && slices.ContainsFunc(r.Actions, func(a Action) bool { return newKinds[a.Kind] }):
+		return fmt.Errorf("fail-disk, slow-replies and reboot need recipe schema %q", RecipeSchema2)
+	case len(r.Cuts) > MaxCuts:
+		return fmt.Errorf("more than %d branch points", MaxCuts)
 	case !label.MatchString(r.Name) || !label.MatchString(r.Resource):
 		return fmt.Errorf("recipe needs a plain name and resource")
 	case len(r.Note) > 500:
@@ -132,8 +177,32 @@ func (r *Recipe) Validate() error {
 	case !in(r.Expect.Deadline, 0, r.Horizon):
 		return fmt.Errorf("deadline is beyond the horizon")
 	}
+	all := append([]Action(nil), r.Actions...)
+	for i, c := range r.Cuts {
+		bad := func(why string) error { return fmt.Errorf("branch point %d: %s", i+1, why) }
+		if c.Unit < 0 || i > 0 && c.Unit <= r.Cuts[i-1].Unit || !in(c.Events, 1, 2*MaxEvents) || !in(c.At, 0, r.Horizon) || !hash.MatchString(c.Prefix) {
+			return bad("position is out of range or out of order")
+		}
+		if len(c.Edits) > MaxEdits {
+			return bad("too many edits")
+		}
+		for _, e := range c.Edits {
+			if e.Item == "" || len(e.Item) > 160 || e.Op != "now" && e.Op != "hold" && e.Op != "lose" || (e.Op == "hold") != (e.Until != 0) || e.Op == "hold" && !in(e.Until, c.At+1, r.Horizon) {
+				return bad("an edit is now, lose, or hold until a later tick, on a named item")
+			}
+		}
+		for _, a := range c.Do {
+			if a.At != c.At {
+				return bad("inputs here happen at tick " + fmt.Sprint(c.At))
+			}
+		}
+		all = append(all, c.Do...)
+	}
+	if len(all) > MaxActions {
+		return fmt.Errorf("more than %d actions", MaxActions)
+	}
 	ids, reqs := map[string]bool{}, map[string]bool{}
-	for _, a := range r.Actions {
+	for _, a := range all {
 		bad := func(why string) error { return fmt.Errorf("action %q: %s", a.ID, why) }
 		if !label.MatchString(a.ID) || ids[a.ID] {
 			return bad("needs a unique plain ID")
@@ -174,13 +243,17 @@ func (r *Recipe) Validate() error {
 			if !node || !crashPoints[a.Point] {
 				return bad("crash needs a node and a known point")
 			}
-		case "restart", "campaign", "compact":
+		case "restart", "campaign", "compact", "fail-disk", "reboot":
 			if !node {
 				return bad("needs a node")
 			}
 		case "drop-replies":
 			if !node || !in(a.Duration, 1, MaxHorizon) {
 				return bad("needs a node and a duration")
+			}
+		case "slow-replies":
+			if !node || !in(a.Duration, 1, MaxHorizon) || !in(a.Extra, 1, MaxHorizon) {
+				return bad("needs a node, a duration and extra ticks")
 			}
 		case "degrade":
 			if !in(a.From, 0, r.Nodes) || !in(a.To, 0, r.Nodes) || !in(a.Duration, 1, MaxHorizon) || !in(a.Loss, 0, 1000) || !in(a.Dup, 0, 1000) || !in(a.Extra, 0, 2000) {
@@ -203,10 +276,13 @@ func (r *Recipe) ordered() []Action {
 // Fork replaces everything the recipe does after a tick. The parent is not changed.
 func Fork(parent *Trace, at int, future []Action) (Recipe, error) {
 	r := parent.Recipe
+	if len(r.Cuts) > 0 {
+		return r, fmt.Errorf("this run already has a branch point between events. Branch it from an event instead")
+	}
 	if at < 0 || at >= r.Horizon {
 		return r, fmt.Errorf("fork tick out of range")
 	}
-	r.Actions = nil
+	r.Actions = []Action{}
 	for _, a := range parent.Recipe.ordered() {
 		if a.At <= at {
 			r.Actions = append(r.Actions, a)
@@ -217,6 +293,9 @@ func Fork(parent *Trace, at int, future []Action) (Recipe, error) {
 			return r, fmt.Errorf("action %q is not after the fork at tick %d", a.ID, at)
 		}
 		r.Actions = append(r.Actions, a)
+		if newKinds[a.Kind] {
+			r.Schema = RecipeSchema2
+		}
 	}
 	r.Parent = &Parent{Digest: parent.Digest, At: at}
 	return r, r.Validate()

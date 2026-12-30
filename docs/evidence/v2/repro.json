@@ -1,0 +1,217 @@
+{
+ "schema": "ackfork.repro/v1",
+ "source": {
+  "revision": "c86a2d77a6fd7f594afdedc6e26f444290461f4b",
+  "state": "dirty",
+  "files": 573,
+  "tree": "h1:5ofIGUOU0sf3q9Ccwte8MSa2KqYcOdUKXFn+zrna+Xo="
+ },
+ "go": "go1.27.5",
+ "node": "v24.16.0",
+ "target": "windows/amd64",
+ "flags": [
+  "-trimpath",
+  "-buildvcs=false",
+  "CGO_ENABLED=0",
+  "GOFLAGS="
+ ],
+ "rows": [
+  {
+   "file": "ackfork",
+   "kind": "program",
+   "first": "8250d1a09180cd042a259b83267bcf3915096008136ac1e66071ebec4ae6462f",
+   "second": "8250d1a09180cd042a259b83267bcf3915096008136ac1e66071ebec4ae6462f",
+   "same": true
+  },
+  {
+   "file": "builds/crossed",
+   "kind": "program",
+   "first": "d1e320894afd514a376021a2c3aa6f05febdecb3e22f07ab5a05afcd4bc6a9f8",
+   "second": "d1e320894afd514a376021a2c3aa6f05febdecb3e22f07ab5a05afcd4bc6a9f8",
+   "same": true
+  },
+  {
+   "file": "builds/early",
+   "kind": "program",
+   "first": "c6fd0ffb695c456a6959268742760369db54f8575e85fc300d70f9dc76db8c6a",
+   "second": "c6fd0ffb695c456a6959268742760369db54f8575e85fc300d70f9dc76db8c6a",
+   "same": true
+  },
+  {
+   "file": "builds/forgetful",
+   "kind": "program",
+   "first": "b7ce7adf2d8e8e1ad4bb4863a9adc4b68dcdfdc6d76ed627286ff711fef696b2",
+   "second": "b7ce7adf2d8e8e1ad4bb4863a9adc4b68dcdfdc6d76ed627286ff711fef696b2",
+   "same": true
+  },
+  {
+   "file": "builds/lost-write",
+   "kind": "program",
+   "first": "b870cb041598116b90c5e29a943fc026f67f06a9c1a1508a77e1ff3e144f2840",
+   "second": "b870cb041598116b90c5e29a943fc026f67f06a9c1a1508a77e1ff3e144f2840",
+   "same": true
+  },
+  {
+   "file": "builds/parked",
+   "kind": "program",
+   "first": "d40bdfc3cb542e6bd304882fad5b90922768caabe352eadfdc55ac51a02e4660",
+   "second": "d40bdfc3cb542e6bd304882fad5b90922768caabe352eadfdc55ac51a02e4660",
+   "same": true
+  },
+  {
+   "file": "builds/refuse",
+   "kind": "program",
+   "first": "fb108bc9d966c2e3f5bbffb6979445899d06f775015135d6435d5a46aef877a9",
+   "second": "fb108bc9d966c2e3f5bbffb6979445899d06f775015135d6435d5a46aef877a9",
+   "same": true
+  },
+  {
+   "file": "builds/safe",
+   "kind": "program",
+   "first": "25467c76ce0887651842e2f6807d6a97743b150e6212b4875eed72da518687c1",
+   "second": "25467c76ce0887651842e2f6807d6a97743b150e6212b4875eed72da518687c1",
+   "same": true
+  },
+  {
+   "file": "builds/silent",
+   "kind": "program",
+   "first": "bdd52b1c630de4399010736897c1984b4c58aed9e06cee874ed18a784eb346ff",
+   "second": "bdd52b1c630de4399010736897c1984b4c58aed9e06cee874ed18a784eb346ff",
+   "same": true
+  },
+  {
+   "file": "builds/stale",
+   "kind": "program",
+   "first": "acb194b9c2bd0d8413b0cb5557105281835baa4786d664be40d8c83d94abe68c",
+   "second": "acb194b9c2bd0d8413b0cb5557105281835baa4786d664be40d8c83d94abe68c",
+   "same": true
+  },
+  {
+   "file": "builds/stale-install",
+   "kind": "program",
+   "first": "b0aea2375c7231bafbbdc1f142794def30fb3d45d410af6f6e8fd9128cea687e",
+   "second": "b0aea2375c7231bafbbdc1f142794def30fb3d45d410af6f6e8fd9128cea687e",
+   "same": true
+  },
+  {
+   "file": "web/dist/ackfork.wasm",
+   "kind": "wasm",
+   "first": "b3f38ad311c1ec56636b50a00123d5b4d58fec899a272397d96f36bf9279d175",
+   "second": "b3f38ad311c1ec56636b50a00123d5b4d58fec899a272397d96f36bf9279d175",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/assets/index-BF0DXu2A.js",
+   "kind": "site",
+   "first": "96e2ec7f31111181d2b1a64cfef0fc4e7d1c58fbb1fcc85624a3d6e4e1584e62",
+   "second": "96e2ec7f31111181d2b1a64cfef0fc4e7d1c58fbb1fcc85624a3d6e4e1584e62",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/assets/index-JZTDZu48.css",
+   "kind": "site",
+   "first": "46a463abeb04656a914236d808f1d3d51233732dc5836a8553187fb5abf5f6bb",
+   "second": "46a463abeb04656a914236d808f1d3d51233732dc5836a8553187fb5abf5f6bb",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/engine-worker.js",
+   "kind": "site",
+   "first": "e4a93e817217e73406164cc87b46b13e0ae1b16bc74e0b50a7ecbb6bee760468",
+   "second": "e4a93e817217e73406164cc87b46b13e0ae1b16bc74e0b50a7ecbb6bee760468",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/examples/incomplete.jsonl",
+   "kind": "site",
+   "first": "8b90003fa692ea8098118560f39f404df1d1074dbad47b043725475d9a204b8d",
+   "second": "8b90003fa692ea8098118560f39f404df1d1074dbad47b043725475d9a204b8d",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/examples/last-seat.case.json",
+   "kind": "site",
+   "first": "2bb7909aec674e5b22f98108a86689ebaf622cb6997c8e89e830b7107d24c58f",
+   "second": "2bb7909aec674e5b22f98108a86689ebaf622cb6997c8e89e830b7107d24c58f",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/examples/malformed.jsonl",
+   "kind": "site",
+   "first": "e277dd8e2b5dda07792e37c8b769669323491328cf75dea7f48ed44ed2ffdfa2",
+   "second": "e277dd8e2b5dda07792e37c8b769669323491328cf75dea7f48ed44ed2ffdfa2",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/examples/real-service.json",
+   "kind": "site",
+   "first": "30cb9a2ea8cfc5ff3be7c29f938039a0fffef9b38426b60bc33319c1eba5fab5",
+   "second": "30cb9a2ea8cfc5ff3be7c29f938039a0fffef9b38426b60bc33319c1eba5fab5",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/examples/unsupported.jsonl",
+   "kind": "site",
+   "first": "07f920520993b9677a5cab3a485e9b03f79a6add6e719397e66b67cf9805b25f",
+   "second": "07f920520993b9677a5cab3a485e9b03f79a6add6e719397e66b67cf9805b25f",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/examples/valid.jsonl",
+   "kind": "site",
+   "first": "2a5a34ad1a04eb08190e903b554c688669f691bd48478d7250e28aab954c1b39",
+   "second": "2a5a34ad1a04eb08190e903b554c688669f691bd48478d7250e28aab954c1b39",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/examples/violation.jsonl",
+   "kind": "site",
+   "first": "dbaecac182386b35a6ebd001511a578e14a3a98dd04e20bb8580e2598678519d",
+   "second": "dbaecac182386b35a6ebd001511a578e14a3a98dd04e20bb8580e2598678519d",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/icon.svg",
+   "kind": "site",
+   "first": "e6bf76e99e737e1b3c7cc12340f62934cee6618e1efa203eee5fe9366225ed97",
+   "second": "e6bf76e99e737e1b3c7cc12340f62934cee6618e1efa203eee5fe9366225ed97",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/index.html",
+   "kind": "site",
+   "first": "770edb357fc3d63b55de00b2d7393421e622cdc502a7e5bc37482d8a934350af",
+   "second": "770edb357fc3d63b55de00b2d7393421e622cdc502a7e5bc37482d8a934350af",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/report.html",
+   "kind": "site",
+   "first": "032f9c62863ee73f0de9300bf4d3c001704850a4ff02fb8d8c8243ac74ad2584",
+   "second": "032f9c62863ee73f0de9300bf4d3c001704850a4ff02fb8d8c8243ac74ad2584",
+   "same": true,
+   "checkedIn": "same"
+  },
+  {
+   "file": "web/dist/wasm_exec.js",
+   "kind": "site",
+   "first": "0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14",
+   "second": "0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14",
+   "same": true,
+   "checkedIn": "same"
+  }
+ ]
+}

@@ -20,6 +20,10 @@ type Progress struct {
 	Status  string  `json:"status"` // satisfied | failed | unknown
 	Checks  []Check `json:"checks"`
 	Resumed int     `json:"resumed"` // ticks from the last heal to the last required answer, 0 if not applicable
+
+	// Stranded is set when a request missed its deadline although the service
+	// answered someone who asked later. Clients can see that by themselves.
+	Stranded *history.Finding `json:"stranded,omitempty"`
 }
 
 type Status struct {
@@ -99,7 +103,12 @@ func (s *Side) Problem() string {
 	case s.Evidence.Status != "complete" || s.Contract.Contract != history.Legal:
 		return "no verdict: " + strings.Join(s.Evidence.Notes, "; ")
 	case s.Progress.Status != "satisfied":
+		if s.Progress.Stranded != nil {
+			return "progress failed [" + s.Progress.Stranded.Rule + "]: " + s.Progress.Stranded.Text
+		}
 		return "progress failed: " + s.Progress.firstFailure()
+	case len(s.Contract.Unresolved) > 0:
+		return "never answered: " + strings.Join(s.Contract.Unresolved, ", ")
 	case s.Invariants.Status != "passed":
 		return "protocol invariant broken: " + strings.Join(s.Invariants.Notes, "; ")
 	}
@@ -120,6 +129,60 @@ func (s *Side) breaking() *history.Finding {
 		}
 	}
 	return nil
+}
+
+// Failure is what clients of this version can show against it: a broken promise,
+// or else a request left behind.
+func (s *Side) Failure() *history.Finding {
+	if f := s.breaking(); f != nil {
+		return f
+	}
+	return s.Progress.Stranded
+}
+
+// stranded looks for unanswered requests that a later request overtook. late
+// says whether a request missed the deadline, by request ID. It uses only what
+// clients sent and saw, and when.
+func stranded(rows []history.Row, at map[string]int, deadline int, late map[string]bool) *history.Finding {
+	asked := map[string]int{} // place of the first call in the recording
+	var by *history.Row       // the last request answered in time
+	for i := range rows {
+		r := &rows[i]
+		if _, ok := asked[r.Request]; !ok && r.Type == "invoke" {
+			asked[r.Request] = i
+		}
+		if r.Type == "observe" && settles(r.Result) && at[r.ID] <= deadline && (by == nil || asked[r.Request] > asked[by.Request]) {
+			by = r
+		}
+	}
+	f := &history.Finding{Rule: Stranded, Breaks: true, Records: []string{}, Requests: []string{}}
+	for _, r := range rows {
+		if by == nil || !late[r.Request] || asked[r.Request] >= asked[by.Request] {
+			continue
+		}
+		f.Records = append(f.Records, r.ID)
+		if !slices.Contains(f.Requests, r.Request) {
+			f.Requests = append(f.Requests, r.Request)
+		}
+	}
+	if len(f.Requests) == 0 {
+		return nil
+	}
+	f.Records = append(f.Records, by.ID)
+	f.Text = fmt.Sprintf("%s had no answer by %d, although %s was asked later and answered.", strings.Join(f.Requests, " and "), deadline, by.Request)
+	f.Assumes = "The recording covers the time up to the deadline."
+	return f
+}
+
+// Stranded is the one rule about progress that a client can prove alone.
+const Stranded = "stranded-request"
+
+func settles(result string) bool {
+	switch result {
+	case "timeout", "retry", "queued", "pending":
+		return false
+	}
+	return true
 }
 
 func progress(t *lab.Trace, audit history.Report) Progress {
@@ -154,8 +217,7 @@ func progress(t *lab.Trace, audit history.Report) Progress {
 			}
 			continue
 		}
-		switch r.Result {
-		case "timeout", "retry", "queued", "pending":
+		if !settles(r.Result) {
 			continue
 		}
 		if _, ok := first[r.Request]; !ok {
@@ -171,7 +233,7 @@ func progress(t *lab.Trace, audit history.Report) Progress {
 			p.Status = "failed"
 		}
 	}
-	winners, last := []string{}, 0
+	winners, last, late := []string{}, 0, map[string]bool{}
 	for _, q := range x.Resolve {
 		who := claims[q]
 		if len(who) == 0 {
@@ -183,6 +245,7 @@ func progress(t *lab.Trace, audit history.Report) Progress {
 				name += " from " + b
 			}
 			a := mine[q+"\x00"+b]
+			late[q] = late[q] || a.result == "" || a.at > x.Deadline
 			if a.result == "" {
 				check(name+" answered", false, fmt.Sprintf("%s never got a definitive answer.", name))
 				continue
@@ -196,6 +259,7 @@ func progress(t *lab.Trace, audit history.Report) Progress {
 	}
 	for _, o := range audit.Operations {
 		if o.Kind == "reserve" && o.Result == "unresolved" {
+			late[o.Request] = true
 			check(o.ID+" settled", false, fmt.Sprintf("%s's claim %s never got a definitive answer.", o.Buyer, o.Request))
 		}
 	}
@@ -217,6 +281,7 @@ func progress(t *lab.Trace, audit history.Report) Progress {
 		}
 		check("replicas agree", t.Converged, text)
 	}
+	p.Stranded = stranded(t.History.Rows, at, x.Deadline, late)
 	if healed > 0 && last > healed {
 		p.Resumed = last - healed
 	}

@@ -9,6 +9,18 @@ let worker: Worker | undefined
 let next = 0
 const waiting = new Map<number, (text: string) => void>()
 
+const stopped = 'Stopped. What is on screen is from before.'
+let leave: AbortController | undefined
+
+/** Ends the request under way. The server stops working on it, and a browser engine starts afresh. */
+export function stop() {
+  leave?.abort()
+  worker?.terminate()
+  worker = undefined
+  for (const done of waiting.values()) done(JSON.stringify({ error: stopped }))
+  waiting.clear()
+}
+
 function inBrowser(path: string, body: string): Promise<string> {
   worker ??= new Worker('engine-worker.js')
   worker.onmessage = ({ data }: MessageEvent<{ id: number; text: string }>) => {
@@ -32,10 +44,11 @@ export async function call<T>(path: string, body: unknown): Promise<T> {
   const text = typeof body === 'string' ? body : JSON.stringify(body)
   let reply: string
   if (mode === 'local') {
-    const res = await fetch(`/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text }).catch(() => {
-      throw new Error('The local engine stopped answering. Start it again with: go run ./cmd/ackfork serve')
+    const { signal } = (leave = new AbortController())
+    const res = await fetch(`/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text, signal }).then((r) => r.text()).catch(() => {
+      throw new Error(signal.aborted ? stopped : 'The local engine stopped answering. Start it again with: go run ./cmd/ackfork serve')
     })
-    reply = await res.text()
+    reply = res
   } else reply = await inBrowser(path, text)
   const value = JSON.parse(reply)
   if (value && typeof value === 'object' && 'error' in value && Object.keys(value).length === 1) throw new Error(value.error)

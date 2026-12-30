@@ -1,0 +1,227 @@
+{
+  "auditOfTheRecordingAlone": {
+    "schema": "ackfork.audit/v1",
+    "status": "violation",
+    "experiment": "lab",
+    "resource": "show-01/A17",
+    "contract": "violated",
+    "completion": "resolved",
+    "evidence": "complete",
+    "findings": [
+      {
+        "rule": "double-confirmation",
+        "breaks": true,
+        "records": [
+          "e77",
+          "e298"
+        ],
+        "requests": [
+          "req-asha",
+          "req-kabir"
+        ],
+        "text": "asha and kabir both hold a receipt for one seat that is never released.",
+        "assumes": "The contract allows no release, transfer or expiry, and both records are genuine client observations."
+      }
+    ],
+    "gaps": [],
+    "unresolved": [],
+    "attempts": [
+      {
+        "id": "claim-asha#1",
+        "request": "req-asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "invoked": "e59",
+        "observed": [
+          "e77"
+        ],
+        "results": [
+          "confirmed"
+        ]
+      },
+      {
+        "id": "look-1#1",
+        "request": "look-1",
+        "op": "read",
+        "invoked": "e93",
+        "observed": [
+          "e109"
+        ],
+        "results": [
+          "owned"
+        ]
+      },
+      {
+        "id": "claim-kabir#1",
+        "request": "req-kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "invoked": "e273",
+        "observed": [
+          "e298"
+        ],
+        "results": [
+          "confirmed"
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "id": "req-asha",
+        "kind": "reserve",
+        "request": "req-asha",
+        "buyer": "asha",
+        "result": "confirmed",
+        "owner": "asha",
+        "receipt": "A17-67A1C3",
+        "attempts": [
+          "claim-asha#1"
+        ],
+        "call": 59,
+        "return": 77
+      },
+      {
+        "id": "look-1#1",
+        "kind": "read",
+        "request": "look-1",
+        "result": "owned",
+        "owner": "asha",
+        "attempts": [
+          "look-1#1"
+        ],
+        "call": 93,
+        "return": 109
+      },
+      {
+        "id": "req-kabir",
+        "kind": "reserve",
+        "request": "req-kabir",
+        "buyer": "kabir",
+        "result": "confirmed",
+        "owner": "kabir",
+        "receipt": "A17-3285DD",
+        "attempts": [
+          "claim-kabir#1"
+        ],
+        "call": 273,
+        "return": 298
+      }
+    ],
+    "checker": {
+      "engines": [
+        "direct contradiction"
+      ],
+      "operations": 3
+    }
+  },
+  "correctVersion": "no problem found",
+  "finding": {
+    "rule": "double-confirmation",
+    "breaks": true,
+    "records": [
+      "e77",
+      "e298"
+    ],
+    "requests": [
+      "req-asha",
+      "req-kabir"
+    ],
+    "text": "asha and kabir both hold a receipt for one seat that is never released.",
+    "assumes": "The contract allows no release, transfer or expiry, and both records are genuine client observations."
+  },
+  "mechanism": {
+    "policy": "stale-install",
+    "cause": "A received snapshot moves the position and leaves the old contents.",
+    "trigger": "A replica catches up by snapshot and then leads.",
+    "fix": "Position and contents are replaced together.",
+    "family": "lagging-replica",
+    "scenario": "lagging-replica",
+    "rule": "double-confirmation",
+    "without": [
+      "snapshots"
+    ]
+  },
+  "problem": "contract violated [double-confirmation]: asha and kabir both hold a receipt for one seat that is never released.",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "lagging-replica",
+    "note": "C is down while the seat is sold, catches up from a snapshot, and becomes leader.",
+    "seed": 3,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "stop-c",
+        "at": 120,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "claim-asha",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "look-1",
+        "at": 300,
+        "kind": "request",
+        "node": 1,
+        "client": "mira",
+        "op": "read",
+        "request": "look-1"
+      },
+      {
+        "id": "start-c",
+        "at": 500,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "elect-c",
+        "at": 900,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1100,
+        "kind": "request",
+        "node": 3,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir"
+      ],
+      "confirmed": 1
+    }
+  }
+}

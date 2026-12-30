@@ -23,7 +23,7 @@ export const Tickets = memo(function Tickets({ run, selected, onSelect }: { run:
   const others = run.side.contract.operations.filter((o) => o.kind === 'reserve' && !held.some((h) => h.request === o.request && h.owner === o.buyer))
   const unique = held.filter((h, i) => held.findIndex((x) => x.request === h.request && x.owner === h.owner) === i)
   // Buyers keep their place, so two versions can be read side by side.
-  const place = (buyer = '') => run.trace.recipe.actions.findIndex((a) => a.buyer === buyer)
+  const place = (buyer = '') => (run.trace.recipe.actions ?? []).findIndex((a) => a.buyer === buyer) // an old file may hold no list
   const cards = [
     ...unique.map((r) => ({ at: place(r.owner), card: <Ticket key={r.seen} run={run} r={r} on={selected === r.seen} onSelect={onSelect} /> })),
     ...others.map((o) => {

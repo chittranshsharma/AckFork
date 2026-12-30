@@ -2,8 +2,11 @@ package review
 
 import (
 	"bytes"
+	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"ackfork/history"
 	"ackfork/lab"
@@ -11,13 +14,32 @@ import (
 )
 
 const (
-	CaseSchema = "ackfork.case/v1"
-	MaxCase    = 32 << 20
+	CaseSchema  = "ackfork.case/v2" // what this build writes
+	CaseSchema1 = "ackfork.case/v1" // read as before: no sign-off, and an abandoned request is no failure of its own
+	MaxCase     = 32 << 20
 )
 
+// bind records the association between a version alias, binary metadata
+// and the trace in this particular role. A publisher signature or rebuild
+// is still needed to independently establish the origin of a file.
+func bind(role string, t *lab.Trace, s *Side) string {
+	if s == nil || t == nil || t.Schema == lab.TraceSchema1 {
+		return ""
+	}
+	b, _ := json.Marshal([]any{"ackfork.binding/v1", role, t.Identity, s.Build})
+	return fmt.Sprintf("%x", sha256.Sum256(b))
+}
+
+func bindPair(v *Review) *Pair {
+	a, b := v.Traces[0], v.Traces[1]
+	return &Pair{a, b, bind("baseline", a, v.Baseline), bind("candidate", b, v.Candidate)}
+}
+
 type Pair struct {
-	Baseline  *lab.Trace `json:"baseline"`
-	Candidate *lab.Trace `json:"candidate"`
+	Baseline         *lab.Trace `json:"baseline"`
+	Candidate        *lab.Trace `json:"candidate"`
+	BaselineBinding  string     `json:"baselineBinding,omitempty"`
+	CandidateBinding string     `json:"candidateBinding,omitempty"`
 }
 
 // Case is a data-only incident record. Its verdicts are a convenience for
@@ -34,6 +56,7 @@ type Case struct {
 	Reduction     *Reduction       `json:"reduction,omitempty"`
 	Review        *Review          `json:"review,omitempty"`
 	ReducedReview *Review          `json:"reducedReview,omitempty"`
+	Signoff       *Signoff         `json:"signoff,omitempty"`
 	Audit         *history.Report  `json:"audit,omitempty"`
 	Reproduce     []string         `json:"reproduce"`
 }
@@ -43,11 +66,13 @@ func NewCase(v *Review, d *Reduction, reduced *Review) Case {
 	c := Case{Schema: CaseSchema, Name: v.Recipe.Name, Engine: lab.Engine, Contract: history.OneShot(v.Recipe.Resource), Review: v, Reduction: d, ReducedReview: reduced,
 		Provenance: "Synthetic lab run. Network, clock, disks and faults are simulated. The faulty version is wrong on purpose.",
 		Reproduce:  []string{"go run ./cmd/ackfork verify -replay case.json"}}
+	s := SignOff(v, reduced)
+	c.Signoff = &s
 	if v.Traces[0] != nil && v.Traces[1] != nil {
-		c.Full = &Pair{v.Traces[0], v.Traces[1]}
+		c.Full = bindPair(v)
 	}
 	if reduced != nil && reduced.Traces[0] != nil && reduced.Traces[1] != nil {
-		c.Reduced = &Pair{reduced.Traces[0], reduced.Traces[1]}
+		c.Reduced = bindPair(reduced)
 	}
 	return c
 }
@@ -68,14 +93,31 @@ type Verification struct {
 	Decision      string   `json:"decision,omitempty"`
 	Reduced       string   `json:"reduced,omitempty"`
 	Audit         string   `json:"audit,omitempty"`
-	Replayed      int      `json:"replayed"` // traces regenerated event for event
+	Signoff       *Signoff `json:"signoff,omitempty"` // of a comparison
+	Replayed      int      `json:"replayed"`          // traces regenerated event for event
 	Discrepancies []string `json:"discrepancies"`
 	Notes         []string `json:"notes"`
 }
 
+// DecodeCase reads the fields of a case. It checks nothing else.
+func DecodeCase(b []byte) (*Case, error) {
+	var c Case
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&c); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
 // VerifyCase recomputes every verdict from the recorded observations. With
 // replay it also runs the recipes again on this engine.
-func VerifyCase(b []byte, replay bool) (v Verification) {
+func VerifyCase(b []byte, replay bool) Verification {
+	return VerifyWithCheckpoints(context.Background(), b, replay, nil)
+}
+
+// VerifyWithCheckpoints lets an interactive caller retain the fresh replays.
+func VerifyWithCheckpoints(ctx context.Context, b []byte, replay bool, store *lab.Store) (v Verification) {
 	v = Verification{Status: "invalid", Discrepancies: []string{}, Notes: []string{}}
 	defer func() {
 		if p := recover(); p != nil {
@@ -95,19 +137,17 @@ func VerifyCase(b []byte, replay bool) (v Verification) {
 		differ("%v", err)
 		return
 	}
-	if head.Schema != CaseSchema {
+	if head.Schema != CaseSchema && head.Schema != CaseSchema1 {
 		v.Status = "unsupported"
-		differ("schema %q, this build reads %q", head.Schema, CaseSchema)
+		differ("schema %q, this build reads %q and %q", head.Schema, CaseSchema1, CaseSchema)
 		return
 	}
 	if err := history.CheckShape(b, 32); err != nil { // the page and this program must read the same values
 		differ("%v", err)
 		return
 	}
-	var c Case
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	if err := d.Decode(&c); err != nil {
+	c, err := DecodeCase(b)
+	if err != nil {
 		differ("%v", err)
 		return
 	}
@@ -137,13 +177,22 @@ func VerifyCase(b []byte, replay bool) (v Verification) {
 				differ("%s: trace %d was changed after it was recorded", name, i+1)
 			}
 			sides[i] = Judge(Build{}, t)
+			if c.Schema == CaseSchema1 {
+				sides[i].Progress.Stranded = nil
+			}
 			if replay {
 				who := teaching.All[t.Policy]
 				if t.Engine != lab.Engine || who == nil {
 					differ("%s: %q on %q cannot be replayed here", name, t.Policy, t.Engine)
 					continue
 				}
-				again, err := lab.Run(t.Recipe, who)
+				var again *lab.Trace
+				var err error
+				if store == nil {
+					again, err = lab.Run(t.Recipe, who)
+				} else {
+					again, err = store.Replay(ctx, t, who)
+				}
 				if err != nil || again.Digest != t.Digest {
 					differ("%s: replaying trace %d gave different events", name, i+1)
 					continue
@@ -151,7 +200,8 @@ func VerifyCase(b []byte, replay bool) (v Verification) {
 				v.Replayed++
 			}
 		}
-		got, _ := decide(&sides[0], &sides[1])
+		got, why := decide(&sides[0], &sides[1])
+		reasons := []string{why}
 		who := teaching.All[p.Candidate.Policy]
 		if stored == nil {
 			if got == Fixed || got == BothLegal {
@@ -159,10 +209,8 @@ func VerifyCase(b []byte, replay bool) (v Verification) {
 					v.Notes = append(v.Notes, name+": no control runs are recorded, so this shows no fix. Replaying the case runs them.")
 					return Inconclusive
 				}
-				for _, k := range controls(p.Candidate.Recipe, InProcess{Who: who}) {
-					if !k.OK {
-						got = ControlFailed
-					}
+				if failed(controls(p.Candidate.Recipe, InProcess{Who: who})) != "" {
+					got = ControlFailed
 				}
 			}
 			return got
@@ -180,10 +228,8 @@ func VerifyCase(b []byte, replay bool) (v Verification) {
 			} else {
 				v.Notes = append(v.Notes, name+": control runs are recorded, not rechecked here.")
 			}
-			for _, k := range ran {
-				if !k.OK {
-					got = ControlFailed
-				}
+			if why := failed(ran); why != "" {
+				got, reasons = ControlFailed, append(reasons, why)
 			}
 			if len(ran) == 0 {
 				differ("%s: a %q decision needs control runs", name, got)
@@ -197,25 +243,80 @@ func VerifyCase(b []byte, replay bool) (v Verification) {
 				continue
 			}
 			sides[i].Build = s.Build
+			tr := []*lab.Trace{p.Baseline, p.Candidate}[i]
+			binding := []string{p.BaselineBinding, p.CandidateBinding}[i]
+			if binding != bind([]string{"baseline", "candidate"}[i], tr, s) {
+				differ("%s: build identity for version %d does not match its trace", name, i+1)
+			} else if tr.Schema == lab.TraceSchema1 {
+				v.Notes = append(v.Notes, name+": legacy trace has no policy or build identity binding.")
+			}
+			// The versions of this program have names, and a trace says which one ran.
+			if t := []*lab.Trace{p.Baseline, p.Candidate}[i]; teaching.All[s.Build.ID] != nil && s.Build.ID != t.Policy {
+				differ("%s: version %d is called %q, and %q made its events", name, i+1, s.Build.ID, t.Policy)
+			}
 			if !sameJSON(*s, sides[i]) {
 				differ("%s: stored results for version %d do not match its observations", name, i+1)
 			}
 		}
+		if c.Schema == CaseSchema1 {
+			return got // its wording was another
+		}
+		if !slices.Equal(stored.Reasons, reasons) {
+			differ("%s: the stored reasons are not the ones that the observations give", name)
+		}
+		if b, k := stored.Baseline, stored.Candidate; b != nil && k != nil && stored.Separate != (b.Build.Separate && k.Build.Separate) {
+			differ("%s: it is wrong about whether two programs ran", name)
+		}
 		return got
+	}
+	if c.Reduced != nil && c.Full == nil {
+		differ("a reduced case needs the full case it came from")
 	}
 	if c.Review != nil && c.Full == nil || c.ReducedReview != nil && c.Reduced == nil || c.Audit != nil && c.Import == nil {
 		differ("a stored verdict has no observations behind it")
 	}
-	if c.Reduced != nil && c.Reduction != nil && c.Full != nil && c.Full.Baseline != nil && c.Reduced.Baseline != nil &&
-		(!sameJSON(c.Reduction.Reduced, c.Reduced.Baseline.Recipe) || !sameJSON(c.Reduction.Original, c.Full.Baseline.Recipe)) {
-		differ("the reduction describes other recipes")
+	if d := c.Reduction; d != nil {
+		// A branch forgets its parent when it is reduced, so only the inputs count.
+		same := func(r lab.Recipe, p *Pair) bool {
+			if p == nil || p.Baseline == nil {
+				return false
+			}
+			q := p.Baseline.Recipe
+			r.Parent, q.Parent = nil, nil
+			return sameJSON(r, q)
+		}
+		switch {
+		case !same(d.Original, c.Full) || c.Reduced != nil && !same(d.Reduced, c.Reduced):
+			differ("the reduction describes other recipes")
+		case d.Error != "" && (c.Reduced != nil || d.OneMinimal):
+			differ("the reduction says that it failed, and it has a result")
+		case !KnownStrategy(d.Strategy):
+			differ("there is no reduction strategy %q", d.Strategy)
+		}
 	}
-	v.Notes = append(v.Notes, "Build identities, provenance and the reduction log are statements by the author. Nothing here checks them.")
+	v.Notes = append(v.Notes, "This part does not check build identities, provenance or the reduction log. The levels below say what was checked.")
 	if c.Full != nil {
 		v.Decision = pair("full case", c.Full, c.Review)
 	}
 	if c.Reduced != nil {
 		v.Reduced = pair("reduced case", c.Reduced, c.ReducedReview)
+	}
+	if c.Full != nil {
+		var small *Review
+		if c.Reduced != nil {
+			small = &Review{Decision: v.Reduced}
+		}
+		s := SignOff(&Review{Decision: v.Decision}, small)
+		v.Signoff = &s
+		if c.Signoff != nil && c.Schema == CaseSchema1 {
+			differ("version 1 cases have no sign-off")
+		} else if c.Signoff != nil && c.Review == nil {
+			differ("a sign-off has no review behind it")
+		} else if c.Signoff != nil && *c.Signoff != s {
+			differ("stored sign-off %q, observations give %q", c.Signoff.Text, s.Text)
+		}
+	} else if c.Signoff != nil {
+		differ("a sign-off has no observations behind it")
 	}
 	if c.Import != nil {
 		r := history.Audit(c.Import)

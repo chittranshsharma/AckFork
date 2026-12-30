@@ -25,6 +25,8 @@ Two versions of a service may pick different winners and both be right. They may
 
 Both versions run twice. Different digests for one recipe end the comparison.
 
+When the case was also reduced, both the full and the reduced case are judged, and the full case decides. A passing reduced case never becomes the headline of a failing full one. The page, the command line, the case file and the exported test all say so.
+
 ## Packages
 
 | Path | Job | May import |
@@ -35,8 +37,11 @@ Both versions run twice. Different digests for one recipe end the comparison.
 | `lab/` | scheduler, network, disks, clients, invariants, traces | `raft`, row types from `history` |
 | `teaching/`, `builds/` | responders that are wrong on purpose, and their programs | `lab`, `raft`, `target` |
 | `storage/` | file log and snapshots | `raft` |
+| `external/` | runs and judges a real service over HTTP | `history` |
 | `review/`, `regress/` | judge, compare, reduce, cases, exports | the above |
+| `evidence/` | manifests, signatures, levels of checking, rebuilds | the above |
 | `api/`, `server/`, `cmd/`, `web/` | one request surface, two hosts, one interface | the above |
+| `compare/`, `scripts/` | harnesses for other tools, experiments | the above. `compare/porcupine` is a module of its own |
 
 `history` never imports the engine. Faults live in `teaching/` only.
 
@@ -69,13 +74,27 @@ One queue ordered by tick, then external inputs in written order, then insertion
 - A crash drops memory, queued effects and unfinished writes. Messages already in flight still arrive. Timers and callbacks from the earlier incarnation do not count.
 - Crashes can be armed for a boundary: before or after a flush, after applying, before or after a snapshot flush.
 - Pending work is plain data, so a run can be copied at any event. Restoring any copy reaches the same digest as a full replay.
-- A branch is a new recipe with the parent's digest and tick. The shared prefix is compared event by event.
+- A branch is a new recipe with the parent's digest and the exact place where it starts. The shared prefix is compared event by event.
 
 An observer with a view no node has checks election safety, log matching, commit stability, durable quorum, apply order, state machine safety and leader completeness. State machine safety compares the whole store of every replica at each applied entry, not only the entries.
 
 A run started on disks that already hold data says so in its history. Its verdict is then inconclusive at best, because earlier customers are not in the recording.
 
-A **responder** decides when to answer a client. It sees only the node's own belief and its applied owner. The faults are responders of a few lines each in `teaching/`. Vote counting, the network and the checkers are identical in every run.
+### Exact places in a run
+
+Many events share one tick, so a tick is not a place. A **cursor** is the digest of the run, the number of an event, a side (before or after), and an ID made from the event's content. A cursor from another run is refused.
+
+The scheduler works in **units**: taking in one input, or performing one queued effect. A run can be stopped between any two units and nowhere else. Some events belong to one unit, for example a role change and the term change with it. A cursor between them is refused, with the real bounds and the reason. The page then offers the nearest places that exist.
+
+A branch may hold, drop or bring forward a pending message, let a flush fail, add inputs, or replace the future. It becomes a recipe of version 2 with the number of units before the cut and a digest of all events up to there, so it replays from tick zero without the parent. If the prefix comes out different, the run is refused.
+
+Checkpoints are an optimization and never a source of truth. A copy shares the finished part of the event list and copies everything else. Up to 64 are kept per run and 8 runs at a time. If a run has been dropped, it is computed again and the answer says `cold`.
+
+Comparing two runs gives the first event that differs, the state of each replica on both sides, and the first difference a client could see.
+
+### Responders
+
+A **responder** decides when to answer a client. It sees only the node's own belief and its applied owner. The faults are responders of a few lines each in `teaching/`. Five of them also use small hooks, for example what goes into a snapshot, that `safe` does not have. [The catalogue](failures.md) lists cause, trigger and symptom of each. Vote counting, the network and the checkers are identical in every run.
 
 ## The checker
 
@@ -86,7 +105,7 @@ Two rule sets, in this order:
 
 An unanswered claim may have happened at any later moment, or never. Both checkers allow for that. An unanswered read constrains nothing. Order comes from the `ord` field, never from the position of a line.
 
-With a partial order, violation is certain if even the weakest known order fails. Legality is certain only if every complete order passes.
+With a partial order, violation is certain if even the weakest known order fails. Legality is certain only if every complete order passes. If the operation-level check cannot decide a complete recording of at most ten rows and eight operations, the fallback enumerates recorder orders consistent with the edges. Every such order must admit a legal linearization, although the linearization can differ. The fallback caches equivalent interval constraints. Mixed outcomes or an exhausted work budget remain inconclusive.
 
 ## The reducer
 
@@ -96,7 +115,9 @@ Removal goes by halves, then singles, then a fault together with whatever ends i
 
 `needs-heal` is a constructed example of why both halves matter. The failure alone does not need the network to heal. The fix does.
 
-Two cheaper strategies exist for comparison. **Baseline-only** never runs the candidate. **Recovery-aware** does not either, but refuses to leave a partition or a crash open if the original ended it. In the measurements it kept as many valid comparisons as the paired strategy with 59.9% fewer search runs, so the extra runs buy a guarantee and little else. [Numbers](benchmarks.md#reduction).
+That is the **paired** strategy. **Hybrid**, the default since version 2, gives the same guarantee with fewer runs. It guesses with the cheap rule below, asks the full question about the result, walks back along its accepted steps if the answer is no, and ends with the same trial of every remaining removal. The last check of all reuses nothing. If a version crashes on some smaller case, the result no longer claims that no input can go.
+
+Two cheaper strategies exist for comparison. **Baseline-only** never runs the candidate. **Recovery-aware** does not either, but refuses to leave a partition or a crash open if the original ended it. In the first measurements it kept as many valid comparisons as the paired strategy with 59.9% fewer search runs, so the extra runs buy a guarantee and little else. In version 2 it lost 1 of 128 and was still the cheapest. [Numbers](benchmarks.md#reduction).
 
 Every engine run counts against the limit, and a test compares the reported number with a counter around the engine.
 
@@ -115,6 +136,8 @@ The first failed write makes the log refuse every later one, because the file no
 - The server listens on loopback, checks `Host` and `Origin`, and accepts JSON only.
 - An exported test is fixed text. Recipe data goes into `fixture.json` and nowhere else.
 - A report page carries its case as inert JSON under a policy that blocks every request.
+- What a file proves about itself is split into levels, and none of them stands for another. [The trust model](trust.md).
+- Only a targets file named on the command line can start an outside service.
 - Separate builds are trusted local code. They run in an empty directory with a timeout and almost no environment. That is hygiene, not a sandbox.
 
 ## Interface
@@ -127,7 +150,7 @@ The page renders what the engine recorded. It runs no consensus of its own. In t
 
 ## Prior work
 
-Each of these does part of this better, and some do most of it. This list comes from reading them. None was run here.
+Each of these does part of this better, and some do most of it. This list comes from reading them. Only Porcupine was run, next to [picire](https://github.com/renatahodovan/picire), a delta debugging tool. [The comparison](comparison.md).
 
 - Simulation and pinned failures: [Moirae](https://github.com/pchrysostomou/moirae), [Faultline](https://github.com/hmdsefi/faultline), [detersim](https://github.com/SHzzzAyys/detersim), [ldgr](https://github.com/ldgr-rs/ldgr), [raft-control-plane](https://github.com/AshrithaG/raft-control-plane), [Antithesis](https://antithesis.com/docs/product/debugging/)
 - Comparing two systems: [Ordeal](https://docs.byordeal.com/concepts/system-differential/)
@@ -137,7 +160,7 @@ Each of these does part of this better, and some do most of it. This list comes 
 
 The bet here is narrower: a review workflow for one contract, where a fix has to be shown and not just a missing failure.
 
-## Independent review
+## Independent review of version 1
 
 A separate AI reviewer read the checker, the protocol and the comparison without having written them. It reported nine defects by reading alone. All nine were turned into failing tests, confirmed, and fixed.
 

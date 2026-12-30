@@ -53,10 +53,10 @@ func TestSameRuleForOtherCustomersIsNotTheSameFailure(t *testing.T) {
 		if broke(a) == "" || broke(a) != broke(b) {
 			t.Fatalf("%s: rules %q and %q must match for this test", name, broke(a), broke(b))
 		}
-		if !sameHarm(a.History, a.History) {
+		if !sameHarm(a, a) {
 			t.Errorf("%s: a failure is not the same as itself", name)
 		}
-		if sameHarm(a.History, b.History) {
+		if sameHarm(a, b) {
 			t.Errorf("%s: treated as the same failure", name)
 		}
 	}
@@ -69,8 +69,25 @@ func TestSameRuleForOtherCustomersIsNotTheSameFailure(t *testing.T) {
 		history.Row{Type: "invoke", ID: "x1", Ord: n + 1, Client: "mira", Op: "reserve", Resource: lab.Seat, Buyer: "mira", Request: "req-mira", Attempt: "m#1"},
 		history.Row{Type: "observe", ID: "x2", Ord: n + 2, Request: "req-mira", Attempt: "m#1", Result: "confirmed", Owner: "mira", Receipt: "R"})
 	more.EndCount = len(more.Rows)
-	if !sameHarm(a.History, more) {
+	b := *a
+	b.History = more
+	if !sameHarm(a, &b) {
 		t.Error("extra harm hid the original")
+	}
+}
+
+// Every new kind of failure is recognized by the reader that does not share the
+// auditor's code, and never on the correct version.
+func TestHarmOfTheNewMechanisms(t *testing.T) {
+	for _, m := range teaching.Mechanisms {
+		r, _ := lab.Scenario(m.Scenario)
+		bad, good := trace(t, r, m.Policy), trace(t, r, "safe")
+		if !sameHarm(bad, bad) || broke(bad) != m.Rule {
+			t.Errorf("%s: harm not recognized, rule %q", m.Scenario, broke(bad))
+		}
+		if sameHarm(bad, good) || len(harms(good.History))+len(leftBehind(good)) > 0 {
+			t.Errorf("%s: harm seen on the correct version", m.Scenario)
+		}
 	}
 }
 

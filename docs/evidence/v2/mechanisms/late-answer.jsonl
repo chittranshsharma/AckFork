@@ -1,0 +1,13 @@
+{"type":"envelope","schema":"ackfork.history/v1","experiment":"lab","contract":{"id":"one-shot-claim/v1","resource":"show-01/A17","initial":"free","capacity":1},"provenance":{"kind":"lab","source":"ackfork-engine/1"},"ordering":{"source":"single-monotonic-recorder"},"window":{"complete":true,"closedWorld":true}}
+{"type":"invoke","id":"e62","ord":62,"client":"asha","op":"reserve","resource":"show-01/A17","buyer":"asha","request":"req-asha","attempt":"claim-asha#1"}
+{"type":"observe","id":"e191","ord":191,"request":"req-asha","attempt":"claim-asha#1","result":"timeout"}
+{"type":"invoke","id":"e194","ord":194,"client":"asha","op":"reserve","resource":"show-01/A17","buyer":"asha","request":"req-asha","attempt":"claim-asha#2"}
+{"type":"observe","id":"e201","ord":201,"request":"req-asha","attempt":"claim-asha#2","result":"retry"}
+{"type":"invoke","id":"e204","ord":204,"client":"asha","op":"reserve","resource":"show-01/A17","buyer":"asha","request":"req-asha","attempt":"claim-asha#3"}
+{"type":"observe","id":"e225","ord":225,"request":"req-asha","attempt":"claim-asha#3","result":"occupied","owner":"asha"}
+{"type":"observe","id":"e272","ord":272,"request":"req-asha","attempt":"claim-asha#1","result":"confirmed","owner":"asha","receipt":"A17-67A1C3"}
+{"type":"invoke","id":"e332","ord":332,"client":"asha","op":"read","resource":"show-01/A17","request":"final-read","attempt":"final-read#1"}
+{"type":"observe","id":"e335","ord":335,"request":"final-read","attempt":"final-read#1","result":"retry"}
+{"type":"invoke","id":"e338","ord":338,"client":"asha","op":"read","resource":"show-01/A17","request":"final-read","attempt":"final-read#2"}
+{"type":"observe","id":"e370","ord":370,"request":"final-read","attempt":"final-read#2","result":"owned","owner":"asha"}
+{"type":"end","count":11}

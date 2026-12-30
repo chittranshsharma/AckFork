@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"syscall/js"
 
@@ -14,7 +15,7 @@ import (
 func main() {
 	g := &api.Engine{}
 	js.Global().Set("ackforkHandle", js.FuncOf(func(_ js.Value, a []js.Value) any {
-		v, err := g.Handle(a[0].String(), []byte(a[1].String()))
+		v, err := g.Handle(context.Background(), a[0].String(), []byte(a[1].String()))
 		if err != nil {
 			b, _ := json.Marshal(map[string]string{"error": err.Error()})
 			return string(b)

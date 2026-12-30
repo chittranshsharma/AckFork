@@ -1,18 +1,18 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Icon } from './icons.tsx'
 import { auditTitle, named, resultText } from './text.ts'
 import { person } from './trace.ts'
 import type { Audit as Report, HistoryFile, Row } from './types.ts'
 
-const examples = [
-  { id: 'valid', title: 'One Winner' }, { id: 'violation', title: 'Two Winners' }, { id: 'incomplete', title: 'Cut Short' }, { id: 'malformed', title: 'Broken File' },
+const examples: { id: string; title: string; file?: string }[] = [
+  { id: 'valid', title: 'One Winner' }, { id: 'violation', title: 'Two Winners' }, { id: 'incomplete', title: 'Cut Short' }, { id: 'malformed', title: 'Broken File' }, { id: 'real-service', title: 'Real Service', file: 'real-service.json' },
 ]
 
 export interface Audited { name: string; report: Report; file?: HistoryFile }
 
-interface Props { value?: Audited; busy: boolean; onText?: (name: string, text: string) => void; onCase?: () => void; onError: (m: string) => void }
+interface Props { value?: Audited; busy: boolean; onText?: (name: string, text: string) => void; onCase?: () => void; onError: (m: string) => void; children?: ReactNode; before?: ReactNode }
 
-export function Audit({ value, busy, onText, onCase, onError }: Props) {
+export function Audit({ value, busy, onText, onCase, onError, children, before }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const read = (f?: File) => {
@@ -28,19 +28,21 @@ export function Audit({ value, busy, onText, onCase, onError }: Props) {
           onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); read(e.dataTransfer.files[0]) }}>
           <div>
             <h1 id="audit-title">Audit a Client History</h1>
-            <p>Give it a JSONL recording of what your clients sent and saw. No servers, logs or credentials are needed, and nothing leaves this computer.</p>
+            <p>Give it a JSONL recording of what your clients sent and saw, or the evidence file of a service test. No servers, logs or credentials are needed, and nothing leaves this computer.</p>
           </div>
           <div className="row wrap">
-            <input ref={picker} type="file" accept=".jsonl,.ndjson,.txt" className="sr" tabIndex={-1} aria-label="History file" onChange={(e) => { read(e.target.files?.[0]); e.target.value = '' }} />
+            <input ref={picker} type="file" accept=".json,.jsonl,.ndjson,.txt" className="sr" tabIndex={-1} aria-label="History file" onChange={(e) => { read(e.target.files?.[0]); e.target.value = '' }} />
             <button className="button prominent" disabled={busy} onClick={() => picker.current!.click()}><Icon name="open" />Choose File</button>
             <span className="quiet">or try</span>
             {examples.map((x) => (
-              <button key={x.id} className="button" disabled={busy} onClick={() => fetch(`examples/${x.id}.jsonl`).then((r) => r.text()).then((text) => onText(`${x.id}.jsonl`, text)).catch(() => onError('That example is missing from this build.'))}>{x.title}</button>
+              <button key={x.id} className="button" disabled={busy} onClick={() => fetch(`examples/${x.file ?? x.id + '.jsonl'}`).then((r) => (r.ok ? r.text() : Promise.reject())).then((text) => onText(x.file ?? `${x.id}.jsonl`, text)).catch(() => onError('That example is missing from this build.'))}>{x.title}</button>
             ))}
           </div>
         </section>
       )}
-      {value && t && (
+      {before}
+      {children}
+      {!children && value && t && (
         <>
           <section className={`decision ${t.tone}`} aria-live="polite">
             <div>
@@ -85,7 +87,7 @@ export function Audit({ value, busy, onText, onCase, onError }: Props) {
 }
 
 /** Client lanes only. There is no server evidence to draw. */
-function Timeline({ file, marked }: { file: HistoryFile; marked: Set<string> }) {
+export function Timeline({ file, marked }: { file: HistoryFile; marked: Set<string> }) {
   const rows = file.rows
   if (rows.length > 400) return <p className="hint">{rows.length} records are too many to draw. The attempts table lists them all.</p>
   const order = file.envelope.ordering.source === 'single-monotonic-recorder' ? rows.toSorted((a, b) => (a.ord ?? 0) - (b.ord ?? 0)) : rows

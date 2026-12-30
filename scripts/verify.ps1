@@ -16,6 +16,8 @@ $bin = Join-Path $dir 'verify-ackfork.exe'
 $history = Join-Path $dir 'verify-history.jsonl'
 $sweep = Join-Path $dir 'verify-sweep.jsonl'
 $served = Join-Path $dir 'verify-serve.txt'
+$case = Join-Path $dir 'verify-case.json'
+$sealed = Join-Path $dir 'verify-sealed.json'
 $script:failed = 0
 
 function Note($text) {
@@ -61,7 +63,7 @@ if ($version -notmatch 'go(\d+)\.(\d+)') { Stop-Here 'Go is on the PATH but does
 if ([int]$Matches[1] -eq 1 -and [int]$Matches[2] -lt 24) { Stop-Here 'Go 1.24 or later is needed.' }
 
 # Nothing from an earlier run may stand in for this one.
-$old = @($bin, $history, $sweep, $served) + @(Get-ChildItem builds -Directory | ForEach-Object { Join-Path $dir "bin/$($_.Name)"; Join-Path $dir "bin/$($_.Name).exe" })
+$old = @($bin, $history, $sweep, $served, $case, $sealed) + @(Get-ChildItem builds -Directory | ForEach-Object { Join-Path $dir "bin/$($_.Name)"; Join-Path $dir "bin/$($_.Name).exe" })
 $old | Where-Object { Test-Path $_ } | Remove-Item -Force -ErrorAction SilentlyContinue
 $left = @($old | Where-Object { Test-Path $_ })
 if ($left) { Stop-Here "Files from an earlier run cannot be removed. Is AckFork still running? $($left -join ', ')" }
@@ -71,6 +73,9 @@ $null = Check 'go test' 0 'ok\s+ackfork/storage' { go test -count=1 ./... }
 if (-not (Check 'compile the program' 0 '' { go build -o $bin ./cmd/ackfork })) { Stop-Here 'Nothing else can run.' }
 if (-not (Check 'compile the example services' 0 'safe\s.*sha256' { & $bin build })) { Stop-Here 'Nothing else can run.' }
 $null = Check 'review the last seat' 0 'decision\s+fixed-on-this-case' { & $bin review last-seat }
+$null = Check 'save a reduced case' 0 'decision\s+fixed-on-this-case' { & $bin review last-seat -reduce -case $case }
+$null = Check 'seal it with its source and builds' 0 'sealed' { & $bin seal $case -out $sealed }
+$null = Check 'replay, reduce and rebuild it' 0 'rebuild\s+agreed' { & $bin verify -replay -rebuild $sealed }
 $null = Check 'sweep 140 schedules' 0 'ran 140, resumed 0' { & $bin sweep -seeds 10 -out $sweep }
 
 # PowerShell writes this file in its own encoding, which is the point.

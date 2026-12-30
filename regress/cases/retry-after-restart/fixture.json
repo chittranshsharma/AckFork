@@ -1,0 +1,342 @@
+{
+  "schema": "ackfork.regression/v1",
+  "name": "retry-after-restart",
+  "rule": "not-linearizable",
+  "baseline": "forgetful",
+  "candidate": "safe",
+  "reduced": {
+    "schema": "ackfork.recipe/v1",
+    "name": "retry-after-restart",
+    "note": "The answer is lost, all nodes restart from snapshots, and the client asks again under the same request ID.",
+    "seed": 5,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "drop-a",
+        "at": 200,
+        "kind": "drop-replies",
+        "node": 1,
+        "duration": 60
+      },
+      {
+        "id": "claim-asha",
+        "at": 210,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "stop-a",
+        "at": 300,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "start-a",
+        "at": 360,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "stop-c",
+        "at": 500,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  },
+  "full": {
+    "schema": "ackfork.recipe/v1",
+    "name": "retry-after-restart",
+    "note": "The answer is lost, all nodes restart from snapshots, and the client asks again under the same request ID.",
+    "seed": 5,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "drop-a",
+        "at": 200,
+        "kind": "drop-replies",
+        "node": 1,
+        "duration": 60
+      },
+      {
+        "id": "claim-asha",
+        "at": 210,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "stop-a",
+        "at": 300,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "start-a",
+        "at": 360,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "stop-b",
+        "at": 400,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "start-b",
+        "at": 460,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "stop-c",
+        "at": 500,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "start-c",
+        "at": 560,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  },
+  "swapped": {
+    "schema": "ackfork.recipe/v1",
+    "name": "retry-after-restart",
+    "note": "The answer is lost, all nodes restart from snapshots, and the client asks again under the same request ID.",
+    "seed": 5,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "claim-asha",
+        "at": 210,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  },
+  "neighbor": {
+    "schema": "ackfork.recipe/v1",
+    "name": "retry-after-restart",
+    "note": "The answer is lost, all nodes restart from snapshots, and the client asks again under the same request ID.",
+    "seed": 6,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "drop-a",
+        "at": 200,
+        "kind": "drop-replies",
+        "node": 1,
+        "duration": 60
+      },
+      {
+        "id": "claim-asha",
+        "at": 210,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "stop-a",
+        "at": 300,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "start-a",
+        "at": 360,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "stop-b",
+        "at": 400,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "start-b",
+        "at": 460,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "stop-c",
+        "at": 500,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "start-c",
+        "at": 560,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  }
+}

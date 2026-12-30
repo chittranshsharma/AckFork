@@ -1,0 +1,145 @@
+{
+ "baseline": "stale",
+ "family": "isolated-leader",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "stale isolated-leader 15",
+  "seed": 3012611338074967,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 8,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "split",
+    "at": 212,
+    "kind": "partition",
+    "groups": [
+     [
+      2
+     ],
+     [
+      1,
+      3
+     ]
+    ]
+   },
+   {
+    "id": "claim-asha",
+    "at": 330,
+    "kind": "request",
+    "node": 2,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "extra-3",
+    "at": 596,
+    "kind": "request",
+    "node": 2,
+    "client": "gate-screen",
+    "op": "read",
+    "request": "extra-3"
+   },
+   {
+    "id": "claim-kabir",
+    "at": 774,
+    "kind": "request",
+    "node": 2,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "extra-4",
+    "at": 836,
+    "kind": "request",
+    "node": 2,
+    "client": "gate-screen",
+    "op": "read",
+    "request": "extra-4"
+   },
+   {
+    "id": "extra-5",
+    "at": 1076,
+    "kind": "request",
+    "node": 2,
+    "client": "gate-screen",
+    "op": "read",
+    "request": "extra-5"
+   },
+   {
+    "id": "extra-1",
+    "at": 1189,
+    "kind": "crash",
+    "node": 1
+   },
+   {
+    "id": "extra-6",
+    "at": 1316,
+    "kind": "request",
+    "node": 2,
+    "client": "gate-screen",
+    "op": "read",
+    "request": "extra-6"
+   },
+   {
+    "id": "heal",
+    "at": 1373,
+    "kind": "heal"
+   },
+   {
+    "id": "extra-2",
+    "at": 1411,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "extra-7",
+    "at": 1556,
+    "kind": "request",
+    "node": 2,
+    "client": "gate-screen",
+    "op": "read",
+    "request": "extra-7"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

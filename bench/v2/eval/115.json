@@ -1,0 +1,156 @@
+{
+ "baseline": "parked",
+ "family": "leader-change",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "parked leader-change 26",
+  "seed": 2823555201140928,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 16,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "extra-3",
+    "at": 191,
+    "kind": "campaign",
+    "node": 1
+   },
+   {
+    "id": "extra-2",
+    "at": 291,
+    "kind": "drop-replies",
+    "node": 2,
+    "duration": 49
+   },
+   {
+    "id": "split-all",
+    "at": 313,
+    "kind": "partition",
+    "groups": [
+     [
+      1
+     ],
+     [
+      2
+     ],
+     [
+      3
+     ]
+    ]
+   },
+   {
+    "id": "extra-8",
+    "at": 554,
+    "kind": "request",
+    "node": 3,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-8"
+   },
+   {
+    "id": "heal",
+    "at": 921,
+    "kind": "heal"
+   },
+   {
+    "id": "extra-7",
+    "at": 1003,
+    "kind": "request",
+    "node": 2,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-7"
+   },
+   {
+    "id": "extra-4",
+    "at": 1047,
+    "kind": "partition",
+    "groups": [
+     [
+      3
+     ],
+     [
+      1,
+      2
+     ]
+    ]
+   },
+   {
+    "id": "extra-6",
+    "at": 1073,
+    "kind": "request",
+    "node": 3,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-6"
+   },
+   {
+    "id": "claim-asha",
+    "at": 1137,
+    "kind": "request",
+    "node": 1,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "extra-5",
+    "at": 1218,
+    "kind": "heal"
+   },
+   {
+    "id": "extra-1",
+    "at": 1297,
+    "kind": "drop-replies",
+    "node": 1,
+    "duration": 91
+   },
+   {
+    "id": "claim-kabir",
+    "at": 1330,
+    "kind": "request",
+    "node": 3,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

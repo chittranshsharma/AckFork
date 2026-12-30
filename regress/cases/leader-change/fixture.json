@@ -1,0 +1,328 @@
+{
+  "schema": "ackfork.regression/v1",
+  "name": "leader-change",
+  "rule": "stranded-request",
+  "baseline": "parked",
+  "candidate": "safe",
+  "reduced": {
+    "schema": "ackfork.recipe/v1",
+    "name": "leader-change",
+    "note": "Every node is alone for a while. A claim arrives at one that knows no leader.",
+    "seed": 7,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "split-all",
+        "at": 200,
+        "kind": "partition",
+        "groups": [
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ]
+        ]
+      },
+      {
+        "id": "claim-asha",
+        "at": 600,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "heal",
+        "at": 700,
+        "kind": "heal"
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1100,
+        "kind": "request",
+        "node": 3,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 1,
+        "client": "mira",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  },
+  "full": {
+    "schema": "ackfork.recipe/v1",
+    "name": "leader-change",
+    "note": "Every node is alone for a while. A claim arrives at one that knows no leader.",
+    "seed": 7,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "split-all",
+        "at": 200,
+        "kind": "partition",
+        "groups": [
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ]
+        ]
+      },
+      {
+        "id": "claim-asha",
+        "at": 600,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "heal",
+        "at": 700,
+        "kind": "heal"
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1100,
+        "kind": "request",
+        "node": 3,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 1,
+        "client": "mira",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  },
+  "swapped": {
+    "schema": "ackfork.recipe/v1",
+    "name": "leader-change",
+    "note": "Every node is alone for a while. A claim arrives at one that knows no leader.",
+    "seed": 7,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "claim-asha",
+        "at": 1100,
+        "kind": "request",
+        "node": 3,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "claim-kabir",
+        "at": 600,
+        "kind": "request",
+        "node": 2,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 1,
+        "client": "mira",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  },
+  "neighbor": {
+    "schema": "ackfork.recipe/v1",
+    "name": "leader-change",
+    "note": "Every node is alone for a while. A claim arrives at one that knows no leader.",
+    "seed": 8,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "split-all",
+        "at": 200,
+        "kind": "partition",
+        "groups": [
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ]
+        ]
+      },
+      {
+        "id": "claim-asha",
+        "at": 600,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "heal",
+        "at": 700,
+        "kind": "heal"
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1100,
+        "kind": "request",
+        "node": 3,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 1,
+        "client": "mira",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  }
+}

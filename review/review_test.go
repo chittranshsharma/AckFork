@@ -155,7 +155,7 @@ func TestVerdictIgnoresThePolicyLabel(t *testing.T) {
 
 func TestSeparateBuilds(t *testing.T) {
 	g := builds(t)
-	if len(g.List()) != 5 {
+	if len(g.List()) != len(teaching.Names) {
 		t.Fatalf("%+v", g.List())
 	}
 	get := func(id string) Runner {

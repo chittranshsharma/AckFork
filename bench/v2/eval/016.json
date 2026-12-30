@@ -1,0 +1,166 @@
+{
+ "baseline": "early",
+ "family": "mixed",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "early mixed 104",
+  "seed": 2393110452528334,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "snapshotEvery": 3,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 18,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "degrade",
+    "at": 110,
+    "kind": "degrade",
+    "duration": 648,
+    "loss": 58,
+    "dup": 137,
+    "extra": 5
+   },
+   {
+    "id": "split",
+    "at": 273,
+    "kind": "partition",
+    "groups": [
+     [
+      2
+     ],
+     [
+      1,
+      3
+     ]
+    ]
+   },
+   {
+    "id": "claim-asha",
+    "at": 368,
+    "kind": "request",
+    "node": 2,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "crash-x",
+    "at": 387,
+    "kind": "crash",
+    "node": 1,
+    "point": "after-flush"
+   },
+   {
+    "id": "drop",
+    "at": 486,
+    "kind": "drop-replies",
+    "node": 3,
+    "duration": 65
+   },
+   {
+    "id": "look-3",
+    "at": 498,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "look-3"
+   },
+   {
+    "id": "look-2",
+    "at": 614,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "look-2"
+   },
+   {
+    "id": "restart-x",
+    "at": 641,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "claim-kabir",
+    "at": 688,
+    "kind": "request",
+    "node": 3,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "extra-1",
+    "at": 859,
+    "kind": "crash",
+    "node": 1
+   },
+   {
+    "id": "extra-2",
+    "at": 1074,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "heal",
+    "at": 1080,
+    "kind": "heal"
+   },
+   {
+    "id": "look-1",
+    "at": 1463,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "extra-3",
+    "at": 1910,
+    "kind": "request",
+    "node": 1,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-3"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from './icons.tsx'
+import { seqAt } from './trace.ts'
 import type { Trace } from './types.ts'
 
 export interface Clock { seq: number; time: number }
@@ -10,6 +11,7 @@ export const speeds = [0.25, 0.5, 1, 2]
 
 export function Transport(p: Props) {
   const at = (seq: number) => p.trace.events[seq - 1]?.at ?? 0
+  const [first, last] = [seqAt(p.trace, at(p.clock.seq) - 1), seqAt(p.trace, at(p.clock.seq))]
   const marks = [
     { key: '1', text: 'Unsupported Answer', seq: p.landmarks.unsupported },
     { key: '2', text: 'Contradiction', seq: p.landmarks.contradiction },
@@ -28,7 +30,7 @@ export function Transport(p: Props) {
         aria-valuetext={`Tick ${Math.round(p.clock.time)}, event ${p.clock.seq} of ${p.trace.events.length}`}
         onChange={(e) => p.onSeek(Number(e.target.value))}
       />
-      <output className="where"><b>{Math.round(p.clock.time)}</b> <span>event {p.clock.seq} of {p.trace.events.length}</span></output>
+      <output className="where"><b>{Math.round(p.clock.time)}</b> <span>event {p.clock.seq} of {p.trace.events.length}</span>{p.clock.seq > 0 && <small>{last - first === 1 ? 'the only one' : `number ${p.clock.seq - first} of ${last - first}`} in tick {at(p.clock.seq)}</small>}</output>
       <label className="select small"><span className="sr">Speed</span>
         <select value={p.speed} onChange={(e) => p.onSpeed(Number(e.target.value))}>{speeds.map((s) => <option key={s} value={s}>{s}×</option>)}</select>
       </label>

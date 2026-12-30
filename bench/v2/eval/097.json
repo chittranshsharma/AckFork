@@ -1,0 +1,167 @@
+{
+ "baseline": "lost-write",
+ "family": "disk-failure",
+ "recipe": {
+  "schema": "ackfork.recipe/v2",
+  "name": "lost-write disk-failure 27",
+  "seed": 4381086797941084,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 14,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "stop-1",
+    "at": 215,
+    "kind": "crash",
+    "node": 1
+   },
+   {
+    "id": "disk",
+    "at": 285,
+    "kind": "fail-disk",
+    "node": 3
+   },
+   {
+    "id": "claim-asha",
+    "at": 310,
+    "kind": "request",
+    "node": 2,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "reboot",
+    "at": 549,
+    "kind": "reboot",
+    "node": 3
+   },
+   {
+    "id": "stop-2",
+    "at": 554,
+    "kind": "crash",
+    "node": 2
+   },
+   {
+    "id": "extra-7",
+    "at": 681,
+    "kind": "request",
+    "node": 1,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-7"
+   },
+   {
+    "id": "extra-2",
+    "at": 698,
+    "kind": "degrade",
+    "from": 2,
+    "to": 3,
+    "duration": 675,
+    "loss": 152,
+    "dup": 33,
+    "extra": 59
+   },
+   {
+    "id": "extra-1",
+    "at": 715,
+    "kind": "degrade",
+    "from": 3,
+    "to": 1,
+    "duration": 459,
+    "loss": 5,
+    "dup": 43,
+    "extra": 25
+   },
+   {
+    "id": "start-1",
+    "at": 804,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "extra-3",
+    "at": 902,
+    "kind": "crash",
+    "node": 1
+   },
+   {
+    "id": "extra-4",
+    "at": 954,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "extra-5",
+    "at": 1220,
+    "kind": "partition",
+    "groups": [
+     [
+      1
+     ],
+     [
+      2,
+      3
+     ]
+    ]
+   },
+   {
+    "id": "extra-6",
+    "at": 1361,
+    "kind": "heal"
+   },
+   {
+    "id": "claim-kabir",
+    "at": 1548,
+    "kind": "request",
+    "node": 3,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "start-2",
+    "at": 1626,
+    "kind": "restart",
+    "node": 2
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

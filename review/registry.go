@@ -57,19 +57,34 @@ func OpenRegistry(root string) (*Registry, error) {
 	return g, json.Unmarshal(b, g)
 }
 
+// BuildFlags make a build depend on the source, the toolchain and the target
+// only. The folder, the Git state and the owner's own settings leave no trace.
+var BuildFlags = []string{"-trimpath", "-buildvcs=false", "CGO_ENABLED=0", "GOFLAGS="}
+
+func gobuild(root, out, pkg string) *exec.Cmd {
+	cmd := exec.Command("go", "build", BuildFlags[0], BuildFlags[1], "-o", out, pkg)
+	cmd.Dir, cmd.Env = root, append(os.Environ(), BuildFlags[2:]...)
+	return cmd
+}
+
 // Compile builds every program under builds/ and registers it.
 func (g *Registry) Compile(root string) error {
 	mains, err := filepath.Glob(filepath.Join(root, "builds", "*", "main.go"))
 	if err != nil {
 		return err
 	}
+	bin := filepath.Join(g.dir, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		return err
+	}
+	// One command names each program after its folder, and links them in parallel.
+	cmd := gobuild(root, bin+string(filepath.Separator), "./builds/...")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("go build ./builds/...: %v\n%s", err, b)
+	}
 	for _, m := range mains {
 		id := filepath.Base(filepath.Dir(m))
-		out := filepath.Join(g.dir, "bin", id+exe())
-		if err := CompileBuild(root, id, out); err != nil {
-			return err
-		}
-		if err := g.Add(id, out); err != nil {
+		if err := g.Add(id, filepath.Join(bin, id+exe())); err != nil {
 			return err
 		}
 	}
@@ -81,8 +96,7 @@ func CompileBuild(root, id, out string) error {
 	if !buildID.MatchString(id) {
 		return fmt.Errorf("build ID %q", id)
 	}
-	cmd := exec.Command("go", "build", "-trimpath", "-o", out, "./builds/"+id)
-	cmd.Dir = root
+	cmd := gobuild(root, out, "./builds/"+id)
 	if b, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("go build ./builds/%s: %v\n%s", id, err, b)
 	}

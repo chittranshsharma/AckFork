@@ -4,7 +4,8 @@ const chrome = process.env.CHROME_PATH // set this to use an installed Chromium 
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
-  workers: 1,
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
   reporter: 'list',
   outputDir: '../.ackfork/playwright',
   use: { viewport: { width: 1366, height: 768 }, launchOptions: chrome ? { executablePath: chrome } : {} },

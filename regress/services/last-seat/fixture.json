@@ -1,0 +1,42 @@
+{
+  "schema": "ackfork.external-regression/v1",
+  "experiment": {
+    "schema": "ackfork.experiment/v1",
+    "name": "Last seat, two buyers",
+    "resource": "show-01/A17",
+    "deadline_ms": 8000,
+    "steps": [
+      {
+        "calls": [
+          {
+            "client": "asha",
+            "operation": "reserve",
+            "buyer": "asha",
+            "request": "req-asha"
+          },
+          {
+            "client": "kabir",
+            "operation": "reserve",
+            "buyer": "kabir",
+            "request": "req-kabir"
+          }
+        ],
+        "barrier": {
+          "name": "before-write",
+          "parties": 2
+        }
+      },
+      {
+        "calls": [
+          {
+            "client": "mira",
+            "operation": "read",
+            "request": "read-final"
+          }
+        ]
+      }
+    ]
+  },
+  "rule": "double-confirmation",
+  "repeat": 5
+}

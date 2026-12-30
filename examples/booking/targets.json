@@ -1,0 +1,17 @@
+{
+  "schema": "ackfork.targets/v1",
+  "targets": [
+    {
+      "id": "v1",
+      "label": "Look, then write",
+      "command": ["python", "-B", "adapter.py", "v1"],
+      "files": ["adapter.py", "v1/booking.py"]
+    },
+    {
+      "id": "v2",
+      "label": "One conditional write",
+      "command": ["python", "-B", "adapter.py", "v2"],
+      "files": ["adapter.py", "v2/booking.py"]
+    }
+  ]
+}

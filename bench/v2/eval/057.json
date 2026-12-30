@@ -1,0 +1,118 @@
+{
+ "baseline": "crossed",
+ "family": "second-buyer",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "crossed second-buyer 13",
+  "seed": 2393542341159398,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 19,
+    "kind": "campaign",
+    "node": 1
+   },
+   {
+    "id": "claim-asha",
+    "at": 359,
+    "kind": "request",
+    "node": 3,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "claim-kabir",
+    "at": 503,
+    "kind": "request",
+    "node": 2,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "extra-6",
+    "at": 685,
+    "kind": "request",
+    "node": 1,
+    "client": "zoya",
+    "op": "reserve",
+    "buyer": "zoya",
+    "request": "extra-6"
+   },
+   {
+    "id": "extra-5",
+    "at": 819,
+    "kind": "request",
+    "node": 1,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-5"
+   },
+   {
+    "id": "extra-1",
+    "at": 1422,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "extra-3",
+    "at": 1483,
+    "kind": "request",
+    "node": 1,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-3"
+   },
+   {
+    "id": "extra-2",
+    "at": 1558,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "extra-4",
+    "at": 1597,
+    "kind": "request",
+    "node": 3,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-4"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

@@ -1,0 +1,43 @@
+{
+  "schema": "ackfork.recipe/v1",
+  "name": "same-tick",
+  "note": "The same claims with a healthy network.",
+  "seed": 7,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 1400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+    "timeout": 600,
+    "backoff": 20,
+    "maxAttempts": 8
+  },
+  "actions": [
+    {
+      "id": "elect-a",
+      "at": 10,
+      "kind": "campaign",
+      "node": 1
+    },
+    {
+      "id": "claim-asha",
+      "at": 230,
+      "kind": "request",
+      "node": 1,
+      "client": "asha",
+      "op": "reserve",
+      "buyer": "asha",
+      "request": "req-asha"
+    }
+  ],
+  "expect": {
+    "deadline": 1400,
+    "resolve": [
+      "req-asha"
+    ],
+    "confirmed": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schema": "ackfork.experiment/v1",
+  "name": "Retry after a restart",
+  "resource": "show-01/A17",
+  "deadline_ms": 8000,
+  "steps": [
+    { "calls": [{ "client": "asha", "operation": "reserve", "buyer": "asha", "request": "req-asha" }] },
+    { "restart": true },
+    {
+      "calls": [
+        { "client": "asha", "operation": "reserve", "buyer": "asha", "request": "req-asha" },
+        { "client": "asha", "operation": "reserve", "buyer": "asha", "request": "req-asha" }
+      ]
+    },
+    { "calls": [{ "client": "kabir", "operation": "reserve", "buyer": "kabir", "request": "req-kabir" }] },
+    { "calls": [{ "client": "mira", "operation": "read", "request": "read-final" }] }
+  ]
+}

@@ -25,6 +25,7 @@ func LoadCorpus(dir string) ([]Failure, string, error) {
 	b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
 	sum := sha256.Sum256(b)
 	var m struct {
+		Set   string                          `json:"set"` // the first corpus has none
 		Files []struct{ Name, SHA256 string } `json:"files"`
 	}
 	if err := json.Unmarshal(b, &m); err != nil {
@@ -33,6 +34,9 @@ func LoadCorpus(dir string) ([]Failure, string, error) {
 	found, err := filepath.Glob(filepath.Join(dir, "[0-9]*.json"))
 	if err != nil || len(found) != len(m.Files) || len(found) == 0 {
 		return nil, "", fmt.Errorf("the manifest lists %d cases, %d are here", len(m.Files), len(found))
+	}
+	if m.Set == "" {
+		m.Set = "held-out"
 	}
 	var out []Failure
 	for _, f := range m.Files {
@@ -59,7 +63,7 @@ func LoadCorpus(dir string) ([]Failure, string, error) {
 		if err != nil || teaching.All[c.Baseline] == nil {
 			return nil, "", fmt.Errorf("%s: %v, baseline %q", f.Name, err, c.Baseline)
 		}
-		out = append(out, Failure{"held-out", c.Family, c.Baseline, r})
+		out = append(out, Failure{m.Set, c.Family, c.Baseline, r})
 	}
 	return out, hex.EncodeToString(sum[:]), nil
 }

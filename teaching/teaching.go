@@ -57,4 +57,8 @@ func (Refuse) Before(_ lab.Local, c raft.Command) *raft.Outcome {
 }
 
 // All lists every in-process responder by name. "safe" is the default everywhere.
-var All = map[string]lab.Responder{"safe": lab.Safe{}, "early": Early{}, "stale": Stale{}, "silent": Silent{}, "refuse": Refuse{}}
+var All = map[string]lab.Responder{"safe": lab.Safe{}, "early": Early{}, "stale": Stale{}, "silent": Silent{}, "refuse": Refuse{},
+	"forgetful": Forgetful{}, "crossed": Crossed{}, "stale-install": StaleInstall{}, "lost-write": LostWrite{}, "parked": Parked{}}
+
+// Names lists them in the order menus show.
+var Names = []string{"safe", "early", "stale", "silent", "refuse", "forgetful", "crossed", "stale-install", "lost-write", "parked"}

@@ -44,7 +44,7 @@ func TestReadsFilesPowerShellWrites(t *testing.T) {
 func TestExitCodes(t *testing.T) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "ackfork.exe")
-	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", buildArgs(bin)...).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	write := func(name string, edit func(*lab.Recipe)) string {
@@ -63,6 +63,7 @@ func TestExitCodes(t *testing.T) {
 	}
 	skipped := write("skipped.json", func(r *lab.Recipe) { r.Actions = append(r.Actions, lab.Action{ID: "extra", At: 5, Kind: "heal"}) })
 	late := write("late.json", func(r *lab.Recipe) { r.Expect.Deadline = 300 })
+	hidden := write("hidden.json", func(r *lab.Recipe) { *r = lab.Generate("disk-failure", 56) }) // the reduced case looks fixed
 	used := filepath.Join(dir, "disks")
 	files := "../../examples/histories/"
 	for _, c := range []struct {
@@ -87,6 +88,7 @@ func TestExitCodes(t *testing.T) {
 		{exitOK, []string{"generate", "mixed", "12"}},
 		{exitOK, []string{"review", "-in-process", "last-seat"}},
 		{exitViolation, []string{"review", "-in-process", "-candidate", "silent", "last-seat"}},
+		{exitViolation, []string{"review", "-in-process", "-candidate", "lost-write", "-reduce", "-strategy", "baseline-only", hidden}},
 		{exitInput, []string{"review", "-in-process", "-reduce", "-strategy", "bogus", "last-seat"}},
 		{exitInput, []string{"review", "-in-process", "-reduce", "-budget", "-5", "last-seat"}},
 		{exitInput, []string{"sweep", "-policies", "bogus", "-out", dir + "/s"}},

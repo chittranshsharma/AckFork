@@ -93,6 +93,12 @@ func (o *observer) state(s *Sim, n int) {
 
 func (o *observer) committed(s *Sim, n, index, seq int) {
 	r := &s.hosts[n].raft
+	// A leader counts only entries of its own term, so the newest one names the
+	// term of the commit. The node itself may have seen a later term by now.
+	term := r.Term
+	if i := index - r.Snap.Index - 1; i >= 0 && i < len(r.Log) {
+		term = r.Log[i].Term
+	}
 	for _, e := range r.Log {
 		if e.Index > index {
 			break
@@ -101,7 +107,7 @@ func (o *observer) committed(s *Sim, n, index, seq int) {
 			o.fail(s, seq, "commit stability", "entry %d was committed twice with different contents", e.Index)
 		}
 		if _, ok := o.since[e.Index]; !ok {
-			o.since[e.Index] = r.Term
+			o.since[e.Index] = term
 		}
 		o.commits[e.Index] = e
 	}

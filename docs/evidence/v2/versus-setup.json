@@ -1,0 +1,17 @@
+{
+  "tools": {
+    "corpus": "40de5ab6c93b515d79a10837b148d8a1086cc44f310fb97294492f78a9a6a97f",
+    "go": "go1.27.5",
+    "picire": "26.11",
+    "porcupine": "v1.3.1",
+    "python": "3.13.5"
+  },
+  "coldMillis": {
+    "build porcupine": 1192,
+    "install picire": 16719,
+    "start picire": 1009,
+    "start porcupine": 183
+  },
+  "system": "windows/amd64",
+  "cpus": 28
+}

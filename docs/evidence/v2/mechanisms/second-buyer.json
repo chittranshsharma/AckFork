@@ -1,0 +1,221 @@
+{
+  "auditOfTheRecordingAlone": {
+    "schema": "ackfork.audit/v1",
+    "status": "violation",
+    "experiment": "lab",
+    "resource": "show-01/A17",
+    "contract": "violated",
+    "completion": "resolved",
+    "evidence": "complete",
+    "findings": [
+      {
+        "rule": "receipt-wrong-buyer",
+        "breaks": true,
+        "records": [
+          "e116",
+          "e119"
+        ],
+        "requests": [
+          "req-kabir"
+        ],
+        "text": "kabir asked for the item. The receipt names asha."
+      },
+      {
+        "rule": "double-confirmation",
+        "breaks": true,
+        "records": [
+          "e80",
+          "e119"
+        ],
+        "requests": [
+          "req-asha",
+          "req-kabir"
+        ],
+        "text": "asha and asha both hold a receipt for one seat that is never released.",
+        "assumes": "The contract allows no release, transfer or expiry, and both records are genuine client observations."
+      }
+    ],
+    "gaps": [],
+    "unresolved": [],
+    "attempts": [
+      {
+        "id": "claim-asha#1",
+        "request": "req-asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "invoked": "e61",
+        "observed": [
+          "e80"
+        ],
+        "results": [
+          "confirmed"
+        ]
+      },
+      {
+        "id": "claim-kabir#1",
+        "request": "req-kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "invoked": "e116",
+        "observed": [
+          "e119"
+        ],
+        "results": [
+          "confirmed"
+        ]
+      },
+      {
+        "id": "final-read#1",
+        "request": "final-read",
+        "op": "read",
+        "invoked": "e297",
+        "observed": [
+          "e320"
+        ],
+        "results": [
+          "owned"
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "id": "req-asha",
+        "kind": "reserve",
+        "request": "req-asha",
+        "buyer": "asha",
+        "result": "confirmed",
+        "owner": "asha",
+        "receipt": "A17-67A1C3",
+        "attempts": [
+          "claim-asha#1"
+        ],
+        "call": 61,
+        "return": 80
+      },
+      {
+        "id": "req-kabir",
+        "kind": "reserve",
+        "request": "req-kabir",
+        "buyer": "kabir",
+        "result": "confirmed",
+        "owner": "asha",
+        "receipt": "A17-67A1C3",
+        "attempts": [
+          "claim-kabir#1"
+        ],
+        "call": 116,
+        "return": 119
+      },
+      {
+        "id": "final-read#1",
+        "kind": "read",
+        "request": "final-read",
+        "result": "owned",
+        "owner": "asha",
+        "attempts": [
+          "final-read#1"
+        ],
+        "call": 297,
+        "return": 320
+      }
+    ],
+    "checker": {
+      "engines": [
+        "direct contradiction"
+      ],
+      "operations": 3
+    }
+  },
+  "correctVersion": "no problem found",
+  "finding": {
+    "rule": "receipt-wrong-buyer",
+    "breaks": true,
+    "records": [
+      "e116",
+      "e119"
+    ],
+    "requests": [
+      "req-kabir"
+    ],
+    "text": "kabir asked for the item. The receipt names asha."
+  },
+  "mechanism": {
+    "policy": "crossed",
+    "cause": "Finished answers are looked up by seat instead of by request ID.",
+    "trigger": "A second buyer asks the leader after the seat is sold.",
+    "fix": "Answers are stored and found by request ID, and the buyer has to match.",
+    "family": "second-buyer",
+    "scenario": "second-buyer",
+    "rule": "receipt-wrong-buyer",
+    "without": [
+      "claim-kabir"
+    ]
+  },
+  "problem": "contract violated [receipt-wrong-buyer]: kabir asked for the item. The receipt names asha.",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "second-buyer",
+    "note": "Kabir asks for the seat after Asha bought it from the same node.",
+    "seed": 7,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "claim-asha",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "claim-kabir",
+        "at": 400,
+        "kind": "request",
+        "node": 1,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 1,
+        "client": "kabir",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  }
+}

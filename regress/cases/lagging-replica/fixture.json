@@ -1,0 +1,302 @@
+{
+  "schema": "ackfork.regression/v1",
+  "name": "lagging-replica",
+  "rule": "double-confirmation",
+  "baseline": "stale-install",
+  "candidate": "safe",
+  "reduced": {
+    "schema": "ackfork.recipe/v1",
+    "name": "lagging-replica",
+    "note": "C is down while the seat is sold, catches up from a snapshot, and becomes leader.",
+    "seed": 3,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "claim-asha",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "elect-c",
+        "at": 900,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1100,
+        "kind": "request",
+        "node": 3,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir"
+      ],
+      "confirmed": 1
+    }
+  },
+  "full": {
+    "schema": "ackfork.recipe/v1",
+    "name": "lagging-replica",
+    "note": "C is down while the seat is sold, catches up from a snapshot, and becomes leader.",
+    "seed": 3,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "stop-c",
+        "at": 120,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "claim-asha",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "look-1",
+        "at": 300,
+        "kind": "request",
+        "node": 1,
+        "client": "mira",
+        "op": "read",
+        "request": "look-1"
+      },
+      {
+        "id": "start-c",
+        "at": 500,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "elect-c",
+        "at": 900,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1100,
+        "kind": "request",
+        "node": 3,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir"
+      ],
+      "confirmed": 1
+    }
+  },
+  "swapped": {
+    "schema": "ackfork.recipe/v1",
+    "name": "lagging-replica",
+    "note": "C is down while the seat is sold, catches up from a snapshot, and becomes leader.",
+    "seed": 3,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "claim-asha",
+        "at": 1100,
+        "kind": "request",
+        "node": 3,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "look-1",
+        "at": 300,
+        "kind": "request",
+        "node": 1,
+        "client": "mira",
+        "op": "read",
+        "request": "look-1"
+      },
+      {
+        "id": "elect-c",
+        "at": 900,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "claim-kabir",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir"
+      ],
+      "confirmed": 1
+    }
+  },
+  "neighbor": {
+    "schema": "ackfork.recipe/v1",
+    "name": "lagging-replica",
+    "note": "C is down while the seat is sold, catches up from a snapshot, and becomes leader.",
+    "seed": 4,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "stop-c",
+        "at": 120,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "claim-asha",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "look-1",
+        "at": 300,
+        "kind": "request",
+        "node": 1,
+        "client": "mira",
+        "op": "read",
+        "request": "look-1"
+      },
+      {
+        "id": "start-c",
+        "at": 500,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "elect-c",
+        "at": 900,
+        "kind": "campaign",
+        "node": 3
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1100,
+        "kind": "request",
+        "node": 3,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir"
+      ],
+      "confirmed": 1
+    }
+  }
+}

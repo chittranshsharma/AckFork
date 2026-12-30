@@ -14,8 +14,11 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -62,6 +65,7 @@ type Process struct {
 	path  string
 	build Build
 	wait  time.Duration // limit for one run
+	runs  []string      // recipe schemas
 }
 
 // OpenProcess checks that a local binary speaks a compatible protocol. The path
@@ -72,7 +76,7 @@ func OpenProcess(id, path string) (*Process, error) {
 		return nil, err
 	}
 	sum := sha256.Sum256(b)
-	p := &Process{path: path, wait: runTimeout}
+	p := &Process{path: path, wait: runTimeout, build: Build{ID: id}}
 	out, err := p.exec("describe", nil)
 	if err != nil {
 		return nil, err
@@ -81,9 +85,10 @@ func OpenProcess(id, path string) (*Process, error) {
 	if err := json.Unmarshal(out, &i); err != nil {
 		return nil, fmt.Errorf("build %s: %w", id, err)
 	}
-	if i.Protocol != target.Protocol || i.Recipe != lab.RecipeSchema || i.Trace != lab.TraceSchema {
+	if i.Protocol != target.Protocol || i.Recipe != lab.RecipeSchema || (i.Trace != lab.TraceSchema && i.Trace != lab.TraceSchema1) {
 		return nil, fmt.Errorf("build %s speaks %s, %s, %s: not compatible with this reviewer", id, i.Protocol, i.Recipe, i.Trace)
 	}
+	p.runs = append(i.Recipes, i.Recipe)
 	p.build = Build{ID: id, Label: i.Label, Teaching: i.Teaching, Separate: true, SHA256: hex.EncodeToString(sum[:]), Go: i.Go, Revision: i.Revision}
 	return p, nil
 }
@@ -91,6 +96,9 @@ func OpenProcess(id, path string) (*Process, error) {
 func (p *Process) Build() Build { return p.build }
 
 func (p *Process) Run(r lab.Recipe) (*lab.Trace, error) {
+	if !slices.Contains(p.runs, r.Schema) {
+		return nil, fmt.Errorf("build %s does not run %s recipes", p.build.ID, r.Schema)
+	}
 	in, err := json.Marshal(r)
 	if err != nil {
 		return nil, err
@@ -135,7 +143,7 @@ func (p *Process) exec(arg string, in []byte) ([]byte, error) {
 		} else if out.full {
 			err = errors.New("too much output")
 		}
-		return nil, fmt.Errorf("build %s: %s: %v: %s", p.build.ID, arg, err, strings.TrimSpace(errs.buf.String()))
+		return nil, errors.New(strings.TrimRight(redact(fmt.Sprintf("build %s: %s: %v: %s", p.build.ID, arg, err, errs.buf.String())), ": \r\n"))
 	}
 	return out.buf.Bytes(), nil
 }
@@ -165,4 +173,18 @@ func sameJSON(a, b any) bool {
 	x, _ := json.Marshal(a)
 	y, _ := json.Marshal(b)
 	return bytes.Equal(x, y) || reflect.DeepEqual(a, b)
+}
+
+var absolute = regexp.MustCompile(`(?i)\b[a-z]:[\\/][^\s:"']*|(^|[\s"'(=])/[^\s:"']+`)
+
+// redact takes absolute paths out of an error. It can end up in a case file that
+// people share, and a path often holds the name of its owner.
+func redact(s string) string {
+	home, _ := os.UserHomeDir()
+	for _, d := range []string{os.TempDir(), home} { // these may hold spaces
+		if len(d) > 3 {
+			s = strings.ReplaceAll(strings.ReplaceAll(s, d, "/_"), filepath.ToSlash(d), "/_")
+		}
+	}
+	return absolute.ReplaceAllString(s, "$1(path)")
 }

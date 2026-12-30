@@ -68,26 +68,32 @@ func fits(ops []op, order []int, o op) bool {
 // enumerate tries sequential orders that respect before. It returns the first
 // legal one. Running out of budget is inconclusive, never a verdict.
 func enumerate(ops []op, before func(i, j int) bool, budget int) (Verdict, []string) {
-	order, used := make([]int, 0, len(ops)), make([]bool, len(ops))
+	return enumerateWithin(ops, before, &budget)
+}
+
+func enumerateWithin(ops []op, before func(i, j int) bool, remaining *int) (Verdict, []string) {
+	order, used, free := make([]int, 0, len(ops)), make([]bool, len(ops)), newFrontier(len(ops), before)
 	var try func() Verdict
 	try = func() Verdict {
 		if len(order) == len(ops) {
 			return Legal
 		}
 		for i := range ops {
-			if used[i] || !minimal(ops, used, before, i) {
+			if used[i] || free.waits[i] > 0 {
 				continue
 			}
-			if budget--; budget < 0 {
+			if *remaining--; *remaining < 0 {
 				return Inconclusive
 			}
 			if !fits(ops, order, ops[i]) {
 				continue
 			}
 			used[i], order = true, append(order, i)
+			free.move(i, -1)
 			if v := try(); v != Violated {
 				return v
 			}
+			free.move(i, 1)
 			used[i], order = false, order[:len(order)-1]
 		}
 		return Violated
@@ -107,18 +113,20 @@ func enumerate(ops []op, before func(i, j int) bool, budget int) (Verdict, []str
 // are legal. A real execution only relaxes a sequential one, so if this holds
 // the missing order facts cannot change the verdict.
 func everyOrderLegal(ops []op, before func(i, j int) bool, budget int) bool {
-	order, used := make([]int, 0, len(ops)), make([]bool, len(ops))
+	order, used, free := make([]int, 0, len(ops)), make([]bool, len(ops)), newFrontier(len(ops), before)
 	var all func() bool
 	all = func() bool {
 		for i := range ops {
-			if used[i] || !minimal(ops, used, before, i) {
+			if used[i] || free.waits[i] > 0 {
 				continue
 			}
 			if budget--; budget < 0 || !fits(ops, order, ops[i]) {
 				return false
 			}
 			used[i], order = true, append(order, i)
+			free.move(i, -1)
 			ok := all()
+			free.move(i, 1)
 			used[i], order = false, order[:len(order)-1]
 			if !ok {
 				return false
@@ -129,13 +137,31 @@ func everyOrderLegal(ops []op, before func(i, j int) bool, budget int) bool {
 	return all()
 }
 
-func minimal(ops []op, used []bool, before func(i, j int) bool, i int) bool {
-	for j := range ops {
-		if !used[j] && j != i && before(j, i) {
-			return false
+// frontier counts, for each operation, the ones that must come first and are not
+// placed yet. Asking before again at every step would cost far more than the
+// budget accounts for.
+type frontier struct {
+	waits []int
+	next  [][]int
+}
+
+func newFrontier(n int, before func(i, j int) bool) frontier {
+	f := frontier{make([]int, n), make([][]int, n)}
+	for i := range n {
+		for j := range n {
+			if i != j && before(i, j) {
+				f.waits[j]++
+				f.next[i] = append(f.next[i], j)
+			}
 		}
 	}
-	return true
+	return f
+}
+
+func (f frontier) move(i, by int) {
+	for _, j := range f.next[i] {
+		f.waits[j] += by
+	}
 }
 
 // seat is the state of the second, imperative model used with Porcupine.

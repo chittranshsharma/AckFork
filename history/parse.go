@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -48,6 +49,7 @@ func Parse(r io.Reader) (*File, error) {
 			if head.Schema != Schema {
 				return nil, fail("unsupported", "schema %q, this build reads %q", head.Schema, Schema)
 			}
+			f.Envelope.Contract.Capacity = 1 // a file may leave it out
 			if err := strict(line, &f.Envelope); err != nil {
 				return nil, fail("invalid", "%v", err)
 			}
@@ -142,11 +144,43 @@ func strict(b []byte, v any) error {
 	return d.Decode(v)
 }
 
+// half finds an escaped surrogate without its partner. encoding/json reads it as
+// the replacement character, so two different files would give one value.
+func half(b []byte) bool {
+	unit := func(i int) uint64 {
+		if i+6 > len(b) || b[i] != '\\' || b[i+1] != 'u' {
+			return 0
+		}
+		n, _ := strconv.ParseUint(string(b[i+2:i+6]), 16, 16)
+		return n
+	}
+	for i := 0; i < len(b); i++ {
+		if b[i] != '\\' {
+			continue
+		}
+		switch n := unit(i); {
+		case n >= 0xd800 && n < 0xdc00:
+			if m := unit(i + 6); m < 0xdc00 || m > 0xdfff {
+				return true
+			}
+			i += 11
+		case n >= 0xdc00 && n < 0xe000:
+			return true
+		default:
+			i++ // the escaped character
+		}
+	}
+	return false
+}
+
 // CheckShape rejects what encoding/json would silently accept: invalid UTF-8,
 // duplicate keys, trailing values and nesting deeper than the format needs.
 func CheckShape(b []byte, depth int) error {
 	if !utf8.Valid(b) {
 		return errors.New("not valid UTF-8")
+	}
+	if half(b) {
+		return errors.New("half of a surrogate pair")
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.UseNumber()
@@ -214,7 +248,7 @@ func (e *Envelope) check() *InputError {
 		return bad("unsupported", "contract %q, this build judges %q", c.ID, ContractID)
 	case c.Release || c.Transfer || c.Expiry:
 		return bad("unsupported", "release, transfer and expiry are outside %s", ContractID)
-	case c.Capacity > 1 || c.Capacity < 0:
+	case c.Capacity != 1:
 		return bad("unsupported", "capacity %d is outside %s", c.Capacity, ContractID)
 	case c.Initial != "free":
 		return bad("unsupported", "initial state must be declared free")
