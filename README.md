@@ -119,7 +119,7 @@ Paired reduction checks the fix at every step and was the original idea here. A 
 - **Simulated.** Network, clock, disks and power loss are simulated. The file log and process kills are real. No power cut was tested.
 - **Not a proof.** A verdict covers one history. The sweep covers the schedules it lists.
 - **One contract.** No release, refund, expiry, transfer or quantity.
-- **Windows:** `scripts\verify.ps1` passed on Windows with Go 1.27.5, including the Go tests, regression checks and local server startup. macOS has only been cross-compiled locally.
+- **Platforms.** The Go tests pass on Linux, Windows and macOS in CI. `scripts\verify.ps1` also passes on Windows. Browser tests run on Linux only.
 - **Held-out is not external.** The corpus was made for this project by an AI agent that could not see the reducer. It has two kinds of failure. [Its known biases](docs/held-out-corpus.md).
 - **Not compared with other tools.** Deterministic simulation, trace reduction and linearizability checking all have better-known ones, [credited here](docs/design.md#prior-work). None was run.
 - **No outside users or reviewers.** There is no usability evidence.
