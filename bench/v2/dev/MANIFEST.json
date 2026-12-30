@@ -1,0 +1,736 @@
+{
+ "schema": "ackfork.corpus/v2",
+ "set": "dev",
+ "stream": 20261231,
+ "attemptsPerFault": 120,
+ "keepPerFault": 10,
+ "generator": {
+  "lab/families.go": "3afb28455932fa1262d38355fa9eaaa9abda15b97222bfcda516c62f27459403",
+  "lab/scenarios.go": "1bed0b99e7fec516b0a7b2ef05fa0d67c9d3359b44a58e33bc748343379db9d6",
+  "scripts/corpus/main.go": "bdbd52f7e7ec4210e57bd93c1a44fefa5f5baa98b437a60e691dd0c4f91e475f",
+  "teaching/mechanisms.go": "825e973edcb8be8f14482c90564b4ccb300c826a40c3ebe5d41bbfb674defaff",
+  "teaching/teaching.go": "2454eb6b9a5caafab16cfe3f8a2d1566bb9f2a6cd3aca36ea8c58075afde16db"
+ },
+ "counts": [
+  {
+   "fault": "early",
+   "attempts": 120,
+   "outcomes": {
+    "an input did not apply": 14,
+    "failing, not usable: control-failed": 1,
+    "failing, not usable: not-comparable": 7,
+    "failing, not usable: stalled": 2,
+    "failing, over the limit": 14,
+    "kept": 10,
+    "nothing went wrong": 14,
+    "unfinished, and no client can show it": 1,
+    "wrong inside, invisible to clients": 57
+   },
+   "rules": {
+    "double-confirmation": 34
+   },
+   "safe": {
+    "an input did not apply": 21,
+    "nothing went wrong": 96,
+    "unfinished, and no client can show it": 3
+   }
+  },
+  {
+   "fault": "stale",
+   "attempts": 120,
+   "outcomes": {
+    "an input did not apply": 20,
+    "kept": 3,
+    "unfinished, and no client can show it": 3,
+    "wrong inside, invisible to clients": 94
+   },
+   "rules": {
+    "stale-read": 3
+   },
+   "safe": {
+    "an input did not apply": 20,
+    "nothing went wrong": 97,
+    "unfinished, and no client can show it": 3
+   }
+  },
+  {
+   "fault": "forgetful",
+   "attempts": 120,
+   "outcomes": {
+    "an input did not apply": 13,
+    "failing, not usable: control-failed": 2,
+    "failing, not usable: not-comparable": 6,
+    "kept": 10,
+    "nothing went wrong": 20,
+    "unfinished, and no client can show it": 55,
+    "wrong inside, invisible to clients": 14
+   },
+   "rules": {
+    "conflicting-replies": 6,
+    "not-linearizable": 12
+   },
+   "safe": {
+    "an input did not apply": 19,
+    "nothing went wrong": 101
+   }
+  },
+  {
+   "fault": "crossed",
+   "attempts": 120,
+   "outcomes": {
+    "an input did not apply": 1,
+    "failing, not usable: control-failed": 9,
+    "failing, not usable: not-comparable": 3,
+    "failing, not usable: stalled": 4,
+    "failing, over the limit": 68,
+    "kept": 10,
+    "nothing went wrong": 25
+   },
+   "rules": {
+    "receipt-wrong-buyer": 94
+   },
+   "safe": {
+    "an input did not apply": 4,
+    "nothing went wrong": 112,
+    "unfinished, and no client can show it": 4
+   }
+  },
+  {
+   "fault": "stale-install",
+   "attempts": 120,
+   "outcomes": {
+    "an input did not apply": 11,
+    "failing, not usable: control-failed": 18,
+    "failing, not usable: not-comparable": 3,
+    "failing, over the limit": 14,
+    "kept": 10,
+    "nothing went wrong": 18,
+    "unfinished, and no client can show it": 43,
+    "wrong inside, invisible to clients": 3
+   },
+   "rules": {
+    "double-confirmation": 35,
+    "not-linearizable": 5,
+    "stale-read": 5
+   },
+   "safe": {
+    "an input did not apply": 14,
+    "nothing went wrong": 106
+   }
+  },
+  {
+   "fault": "lost-write",
+   "attempts": 120,
+   "outcomes": {
+    "an input did not apply": 12,
+    "failing, not usable: control-failed": 5,
+    "failing, not usable: not-comparable": 15,
+    "failing, not usable: stalled": 1,
+    "failing, over the limit": 23,
+    "kept": 10,
+    "nothing went wrong": 30,
+    "unfinished, and no client can show it": 10,
+    "wrong inside, invisible to clients": 14
+   },
+   "rules": {
+    "double-confirmation": 54
+   },
+   "safe": {
+    "an input did not apply": 28,
+    "nothing went wrong": 91,
+    "unfinished, and no client can show it": 1
+   }
+  },
+  {
+   "fault": "parked",
+   "attempts": 120,
+   "outcomes": {
+    "an input did not apply": 22,
+    "failing, not usable: control-failed": 7,
+    "failing, not usable: not-comparable": 9,
+    "failing, not usable: stalled": 6,
+    "failing, over the limit": 34,
+    "kept": 10,
+    "nothing went wrong": 29,
+    "unfinished, and no client can show it": 3
+   },
+   "rules": {
+    "stranded-request": 66
+   },
+   "safe": {
+    "an input did not apply": 31,
+    "nothing went wrong": 80,
+    "unfinished, and no client can show it": 9
+   }
+  }
+ ],
+ "files": [
+  {
+   "name": "001.json",
+   "sha256": "309c2e2ae26fb15ac4d4275f2071a926db910088ddef789f2bdb97b2c4f0e731",
+   "fault": "early",
+   "family": "isolated-leader",
+   "attempt": 8,
+   "rule": "double-confirmation",
+   "actions": 14
+  },
+  {
+   "name": "002.json",
+   "sha256": "57f84012b9e461bf17de79a50cf9a0de019ab5ea0e37fbbe6e4ab6e332239f9c",
+   "fault": "early",
+   "family": "mixed",
+   "attempt": 13,
+   "rule": "double-confirmation",
+   "actions": 14
+  },
+  {
+   "name": "003.json",
+   "sha256": "eede0f57da6f7ecf443390cd117bbb46bcbdd264b9eba0d8f2c410a6a479d7aa",
+   "fault": "early",
+   "family": "normal",
+   "attempt": 14,
+   "rule": "double-confirmation",
+   "actions": 13
+  },
+  {
+   "name": "004.json",
+   "sha256": "83b64828d97dbb731d7752a1401b4f1b7e55f30eccdb7890da9a9eb1ad17c690",
+   "fault": "early",
+   "family": "isolated-leader",
+   "attempt": 29,
+   "rule": "double-confirmation",
+   "actions": 10
+  },
+  {
+   "name": "005.json",
+   "sha256": "894f25d06241bc66648fd95be7ca4722a45234eb4e556caef9629bbabf587bb5",
+   "fault": "early",
+   "family": "isolated-leader",
+   "attempt": 36,
+   "rule": "double-confirmation",
+   "actions": 15
+  },
+  {
+   "name": "006.json",
+   "sha256": "9985a04667f035c6ec4d51bba800b9f3a95d2b1a3676872bde4f16a1ad02c59c",
+   "fault": "early",
+   "family": "reorder",
+   "attempt": 39,
+   "rule": "double-confirmation",
+   "actions": 11
+  },
+  {
+   "name": "007.json",
+   "sha256": "0c58d69e4d9194a877ce5577d3afb496833751556d3828e75718f263c44f2185",
+   "fault": "early",
+   "family": "mixed",
+   "attempt": 41,
+   "rule": "double-confirmation",
+   "actions": 14
+  },
+  {
+   "name": "008.json",
+   "sha256": "37575e13e48b72374713ca8b85f26d81fa0baf005e16d4f06d3ae4af582f1f36",
+   "fault": "early",
+   "family": "reorder",
+   "attempt": 46,
+   "rule": "double-confirmation",
+   "actions": 11
+  },
+  {
+   "name": "009.json",
+   "sha256": "8427906b1bb17199799af194fb8c0e167c2485164a8398d85eceff92588f4b02",
+   "fault": "early",
+   "family": "mixed",
+   "attempt": 48,
+   "rule": "double-confirmation",
+   "actions": 11
+  },
+  {
+   "name": "010.json",
+   "sha256": "89ed31d160977707c133ad4e3ec189da4bca96f2ab1c29e533be72f2aae06927",
+   "fault": "early",
+   "family": "mixed",
+   "attempt": 69,
+   "rule": "double-confirmation",
+   "actions": 17
+  },
+  {
+   "name": "011.json",
+   "sha256": "523059dd224ebb888273f025b9b5832ea30131f5f11f3a4d67b299cac72a38f1",
+   "fault": "stale",
+   "family": "mixed",
+   "attempt": 55,
+   "rule": "stale-read",
+   "actions": 18
+  },
+  {
+   "name": "012.json",
+   "sha256": "53983412b0f927c793787755490f8e0c051473cac4962dd842fe688ee0a22bc7",
+   "fault": "stale",
+   "family": "isolated-leader",
+   "attempt": 64,
+   "rule": "stale-read",
+   "actions": 14
+  },
+  {
+   "name": "013.json",
+   "sha256": "a9351bc8d58dbb4ef644bc39786fb442c42a92d11b62bb90bbac4c317320f605",
+   "fault": "stale",
+   "family": "mixed",
+   "attempt": 118,
+   "rule": "stale-read",
+   "actions": 22
+  },
+  {
+   "name": "014.json",
+   "sha256": "b2b4c40e8cd84c3e6cea488799804f42e60f11c39069cf5358c2889a418af305",
+   "fault": "forgetful",
+   "family": "rolling-restart",
+   "attempt": 4,
+   "rule": "conflicting-replies",
+   "actions": 15
+  },
+  {
+   "name": "015.json",
+   "sha256": "ea29480510c172ccf008237181571678404fca88463d2bb008dfa19986669c1e",
+   "fault": "forgetful",
+   "family": "rolling-restart",
+   "attempt": 21,
+   "rule": "conflicting-replies",
+   "actions": 14
+  },
+  {
+   "name": "016.json",
+   "sha256": "504cd1ae2180839b9a5b753cee34e2e2a1f6a7763b71fec7a056e035c7337673",
+   "fault": "forgetful",
+   "family": "rolling-restart",
+   "attempt": 22,
+   "rule": "not-linearizable",
+   "actions": 21
+  },
+  {
+   "name": "017.json",
+   "sha256": "7b4e794974b3b1dcb75385c56472f42152998f097b754e7cc31a50ff8dd40473",
+   "fault": "forgetful",
+   "family": "rolling-restart",
+   "attempt": 23,
+   "rule": "not-linearizable",
+   "actions": 13
+  },
+  {
+   "name": "018.json",
+   "sha256": "a589021e03691e862ba7e1a9e6a94af36d53cbfa703676c60db5d927e249c81f",
+   "fault": "forgetful",
+   "family": "rolling-restart",
+   "attempt": 41,
+   "rule": "conflicting-replies",
+   "actions": 19
+  },
+  {
+   "name": "019.json",
+   "sha256": "1f8c52e3d33af90d2129e8ff22cbbf8b9499cf1630f3430630b03f36b6c65d29",
+   "fault": "forgetful",
+   "family": "rolling-restart",
+   "attempt": 70,
+   "rule": "not-linearizable",
+   "actions": 21
+  },
+  {
+   "name": "020.json",
+   "sha256": "96dc89a9f281ba4509ce387106dfbcdf07319014a887ecf34e4a258cf7be18a3",
+   "fault": "forgetful",
+   "family": "rolling-restart",
+   "attempt": 76,
+   "rule": "not-linearizable",
+   "actions": 16
+  },
+  {
+   "name": "021.json",
+   "sha256": "ec5188842cdfbc06e62991f3907ef5104bb561a7abf792d4a5e6e7560acab5fc",
+   "fault": "forgetful",
+   "family": "rolling-restart",
+   "attempt": 80,
+   "rule": "not-linearizable",
+   "actions": 15
+  },
+  {
+   "name": "022.json",
+   "sha256": "d93e5d6894593db4fb69ebc553c50f8e5b6957100347adcf0974c92f88e6c1d8",
+   "fault": "forgetful",
+   "family": "rolling-restart",
+   "attempt": 93,
+   "rule": "conflicting-replies",
+   "actions": 20
+  },
+  {
+   "name": "023.json",
+   "sha256": "2cdc42464f4c0adf58a6c77ad424cb0b8d01b11de522effbc9d107b5e924c81e",
+   "fault": "forgetful",
+   "family": "rolling-restart",
+   "attempt": 98,
+   "rule": "not-linearizable",
+   "actions": 12
+  },
+  {
+   "name": "024.json",
+   "sha256": "6199d35c35111c96b59d649fa8d1298e28fbb9f5f1737ba6fd6af0390615580c",
+   "fault": "crossed",
+   "family": "second-buyer",
+   "attempt": 5,
+   "rule": "receipt-wrong-buyer",
+   "actions": 12
+  },
+  {
+   "name": "025.json",
+   "sha256": "4d15b27596c1a978f8f7426c2ea988d466a9d7f8578b2d1ccf9954605e54131d",
+   "fault": "crossed",
+   "family": "second-buyer",
+   "attempt": 7,
+   "rule": "receipt-wrong-buyer",
+   "actions": 7
+  },
+  {
+   "name": "026.json",
+   "sha256": "a7d79d7d60bfaaed7d7a2913ee96d51cc29609b3b8232fd8dbadde4cf495b0af",
+   "fault": "crossed",
+   "family": "second-buyer",
+   "attempt": 8,
+   "rule": "receipt-wrong-buyer",
+   "actions": 14
+  },
+  {
+   "name": "027.json",
+   "sha256": "4e16ae08ee0c2fa7e250300596d636679ad418ad3d6630b2f468a94baa7a9d2b",
+   "fault": "crossed",
+   "family": "second-buyer",
+   "attempt": 9,
+   "rule": "receipt-wrong-buyer",
+   "actions": 15
+  },
+  {
+   "name": "028.json",
+   "sha256": "6430b4b707c82c966677b3991b8ac55ec24d8360bb3d08809ede26eda23cc653",
+   "fault": "crossed",
+   "family": "second-buyer",
+   "attempt": 10,
+   "rule": "receipt-wrong-buyer",
+   "actions": 9
+  },
+  {
+   "name": "029.json",
+   "sha256": "0150097d619a9be943e2ccf10027b4ffed497694bfb3bf3aa48126c8f0d54d14",
+   "fault": "crossed",
+   "family": "second-buyer",
+   "attempt": 14,
+   "rule": "receipt-wrong-buyer",
+   "actions": 10
+  },
+  {
+   "name": "030.json",
+   "sha256": "3fda8a428c5dcb61952f53e97ba82c47b6a8ff5d2f2f590f72c5bee62055552a",
+   "fault": "crossed",
+   "family": "second-buyer",
+   "attempt": 15,
+   "rule": "receipt-wrong-buyer",
+   "actions": 13
+  },
+  {
+   "name": "031.json",
+   "sha256": "351e0468baee5ad6812e3a4e939dc8e65369789f98949b5081fc6b47ebcd6043",
+   "fault": "crossed",
+   "family": "second-buyer",
+   "attempt": 16,
+   "rule": "receipt-wrong-buyer",
+   "actions": 15
+  },
+  {
+   "name": "032.json",
+   "sha256": "345b38ba8404fb8963d3253a8ad6287b85d42b49ef8bcde9d93f5b4543f64a52",
+   "fault": "crossed",
+   "family": "second-buyer",
+   "attempt": 17,
+   "rule": "receipt-wrong-buyer",
+   "actions": 9
+  },
+  {
+   "name": "033.json",
+   "sha256": "07111433c5a4ee97c7194f1d7d60fd8f59c0fb6ada2729681c358f0319203a9f",
+   "fault": "crossed",
+   "family": "second-buyer",
+   "attempt": 18,
+   "rule": "receipt-wrong-buyer",
+   "actions": 9
+  },
+  {
+   "name": "034.json",
+   "sha256": "b00ab277056df3dd722a48958a2b1d3beed7ec62a8bc2c63b3c1358660b52cec",
+   "fault": "stale-install",
+   "family": "lagging-replica",
+   "attempt": 0,
+   "rule": "double-confirmation",
+   "actions": 11
+  },
+  {
+   "name": "035.json",
+   "sha256": "dc0060002668a3ea3dce979ec899a9bd30bf2e59ea8d52a00003ce41ea94e180",
+   "fault": "stale-install",
+   "family": "lagging-replica",
+   "attempt": 10,
+   "rule": "double-confirmation",
+   "actions": 13
+  },
+  {
+   "name": "036.json",
+   "sha256": "f54ad1c01c1d38e5005e15085f900bd130aa5b7818bd38bac24e9a7656841a8f",
+   "fault": "stale-install",
+   "family": "lagging-replica",
+   "attempt": 11,
+   "rule": "double-confirmation",
+   "actions": 12
+  },
+  {
+   "name": "037.json",
+   "sha256": "553afa124a1c188327ec1ca2809311f5a87899e849d6a7191ade672fc8695006",
+   "fault": "stale-install",
+   "family": "lagging-replica",
+   "attempt": 12,
+   "rule": "double-confirmation",
+   "actions": 14
+  },
+  {
+   "name": "038.json",
+   "sha256": "dbad323a4ec5dade6d3a14e053bfece615ff7fbea514f2194bf603380b894b3b",
+   "fault": "stale-install",
+   "family": "lagging-replica",
+   "attempt": 15,
+   "rule": "stale-read",
+   "actions": 16
+  },
+  {
+   "name": "039.json",
+   "sha256": "b4dd61f70c2b50b95dacdfc12cf95b264861c4bf3fdfde1a163d85a5ebe1bf36",
+   "fault": "stale-install",
+   "family": "lagging-replica",
+   "attempt": 22,
+   "rule": "double-confirmation",
+   "actions": 13
+  },
+  {
+   "name": "040.json",
+   "sha256": "d55edecc051c1064cdc5ee04c2b762c2a7b27320c65646e6899d0439dfdf4251",
+   "fault": "stale-install",
+   "family": "lagging-replica",
+   "attempt": 26,
+   "rule": "double-confirmation",
+   "actions": 11
+  },
+  {
+   "name": "041.json",
+   "sha256": "9bdd66bfaf1d5d24b56142eae3f29f1323151768ffe484a322ddf0a237d1f9e9",
+   "fault": "stale-install",
+   "family": "lagging-replica",
+   "attempt": 29,
+   "rule": "double-confirmation",
+   "actions": 16
+  },
+  {
+   "name": "042.json",
+   "sha256": "b01a2677cbce38a5006a0e6020a1761a9291029f35f982a12416e474543f3ad9",
+   "fault": "stale-install",
+   "family": "lagging-replica",
+   "attempt": 31,
+   "rule": "double-confirmation",
+   "actions": 16
+  },
+  {
+   "name": "043.json",
+   "sha256": "9c2f325b5ec7b6a4cb58fcddc8fcd64d3fa606aba4efe27b01a7656a265e7889",
+   "fault": "stale-install",
+   "family": "lagging-replica",
+   "attempt": 35,
+   "rule": "double-confirmation",
+   "actions": 16
+  },
+  {
+   "name": "044.json",
+   "sha256": "010a9e33c6c2fe7d16ad1e4f39e280b731eff425f0d6b4e952f2c4850e63c7df",
+   "fault": "lost-write",
+   "family": "disk-failure",
+   "attempt": 0,
+   "rule": "double-confirmation",
+   "actions": 19
+  },
+  {
+   "name": "045.json",
+   "sha256": "50b93b1a9818bc65414ce61ab0a155209d4be30954666c1de8216d6512606671",
+   "fault": "lost-write",
+   "family": "disk-failure",
+   "attempt": 3,
+   "rule": "double-confirmation",
+   "actions": 16
+  },
+  {
+   "name": "046.json",
+   "sha256": "cb47923c8b8dbebb5030e3c39c10666da6dacd83c7b34900e16498638178def1",
+   "fault": "lost-write",
+   "family": "disk-failure",
+   "attempt": 15,
+   "rule": "double-confirmation",
+   "actions": 14
+  },
+  {
+   "name": "047.json",
+   "sha256": "081f651b648f85bc67448440f387b9f9a462700d28c993fe0a4c5bf65d47c2ef",
+   "fault": "lost-write",
+   "family": "disk-failure",
+   "attempt": 17,
+   "rule": "double-confirmation",
+   "actions": 18
+  },
+  {
+   "name": "048.json",
+   "sha256": "5f923f5844dcf643cc27838a25ae3be3daa64fcad264e7452b5150cc3251f9ea",
+   "fault": "lost-write",
+   "family": "disk-failure",
+   "attempt": 18,
+   "rule": "double-confirmation",
+   "actions": 20
+  },
+  {
+   "name": "049.json",
+   "sha256": "a1a8811e7a4081b3d165b607777b808cb198189bb50e2d7360081faca36c4528",
+   "fault": "lost-write",
+   "family": "disk-failure",
+   "attempt": 22,
+   "rule": "double-confirmation",
+   "actions": 20
+  },
+  {
+   "name": "050.json",
+   "sha256": "e75c60fe44de591b4f10320118313ad94711ee52706ff63030f9abc176af1db4",
+   "fault": "lost-write",
+   "family": "disk-failure",
+   "attempt": 24,
+   "rule": "double-confirmation",
+   "actions": 14
+  },
+  {
+   "name": "051.json",
+   "sha256": "b8217d126b38764c33adfafbfdf6527991dddb14bf32f10808d86424c7d8c7be",
+   "fault": "lost-write",
+   "family": "disk-failure",
+   "attempt": 26,
+   "rule": "double-confirmation",
+   "actions": 14
+  },
+  {
+   "name": "052.json",
+   "sha256": "9c333afaa61404fafbc4b887700cfda137c9e5204255f8aee81c038451338c51",
+   "fault": "lost-write",
+   "family": "disk-failure",
+   "attempt": 28,
+   "rule": "double-confirmation",
+   "actions": 19
+  },
+  {
+   "name": "053.json",
+   "sha256": "36f16827a92972c50cc8a799d095bb9e425bc35a46c76961f86ff49461637eab",
+   "fault": "lost-write",
+   "family": "disk-failure",
+   "attempt": 30,
+   "rule": "double-confirmation",
+   "actions": 19
+  },
+  {
+   "name": "054.json",
+   "sha256": "9ed0687f89e44dc4a1c5ec3a90c7bf9e23a87eb8966a9a2bfeca02ea5b9a2518",
+   "fault": "parked",
+   "family": "leader-change",
+   "attempt": 1,
+   "rule": "stranded-request",
+   "actions": 9
+  },
+  {
+   "name": "055.json",
+   "sha256": "39bc6a50c7bfee716f74ca0d5be5fa17a9490681d1dca3508c08b148899a9b31",
+   "fault": "parked",
+   "family": "leader-change",
+   "attempt": 5,
+   "rule": "stranded-request",
+   "actions": 14
+  },
+  {
+   "name": "056.json",
+   "sha256": "1cc6831fdbed96dfd532ba923e51c7c20ad351911604ad2592781dcc609dac33",
+   "fault": "parked",
+   "family": "leader-change",
+   "attempt": 7,
+   "rule": "stranded-request",
+   "actions": 11
+  },
+  {
+   "name": "057.json",
+   "sha256": "4211e8b2bc9e8722ff9114a6e403710007d7a78c0e022e9e7f28ca9fec5ffbf2",
+   "fault": "parked",
+   "family": "leader-change",
+   "attempt": 10,
+   "rule": "stranded-request",
+   "actions": 10
+  },
+  {
+   "name": "058.json",
+   "sha256": "c037a7ab3fe6ef8658d04b37133c6d90d2008d174ff88278db39bd2c1460b6b7",
+   "fault": "parked",
+   "family": "leader-change",
+   "attempt": 11,
+   "rule": "stranded-request",
+   "actions": 11
+  },
+  {
+   "name": "059.json",
+   "sha256": "7e116c4502e8ddb83f1c76c54a1e73c454ca4f41486efa494b5c149bb78a07a0",
+   "fault": "parked",
+   "family": "leader-change",
+   "attempt": 12,
+   "rule": "stranded-request",
+   "actions": 12
+  },
+  {
+   "name": "060.json",
+   "sha256": "1bd1f875c7c13e66531fe27ecd10046a5cd8a21a9017e34fa4c96ec14c479abb",
+   "fault": "parked",
+   "family": "leader-change",
+   "attempt": 14,
+   "rule": "stranded-request",
+   "actions": 11
+  },
+  {
+   "name": "061.json",
+   "sha256": "e743d044072e337b9b4195a3f5d6999616e41ca7836f646071ff9dd301dd262a",
+   "fault": "parked",
+   "family": "leader-change",
+   "attempt": 15,
+   "rule": "stranded-request",
+   "actions": 14
+  },
+  {
+   "name": "062.json",
+   "sha256": "3d0eeb3024ebdab31de049b051ff59588962e3e74af740ae12e2e3d5976d921c",
+   "fault": "parked",
+   "family": "leader-change",
+   "attempt": 16,
+   "rule": "stranded-request",
+   "actions": 14
+  },
+  {
+   "name": "063.json",
+   "sha256": "3b99cba089b08f37f0aaa762b96733c3a7a08ceb5f9f87c5c888bd81d9418dcf",
+   "fault": "parked",
+   "family": "leader-change",
+   "attempt": 17,
+   "rule": "stranded-request",
+   "actions": 12
+  }
+ ]
+}

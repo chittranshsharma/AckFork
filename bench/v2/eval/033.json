@@ -1,0 +1,125 @@
+{
+ "baseline": "forgetful",
+ "family": "rolling-restart",
+ "recipe": {
+  "schema": "ackfork.recipe/v2",
+  "name": "forgetful rolling-restart 35",
+  "seed": 3502189789421140,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "snapshotEvery": 4,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 23,
+    "kind": "campaign",
+    "node": 3
+   },
+   {
+    "id": "extra-2",
+    "at": 131,
+    "kind": "request",
+    "node": 3,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-2"
+   },
+   {
+    "id": "slow",
+    "at": 192,
+    "kind": "slow-replies",
+    "node": 3,
+    "duration": 99,
+    "extra": 1176
+   },
+   {
+    "id": "claim-asha",
+    "at": 202,
+    "kind": "request",
+    "node": 3,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "look-1",
+    "at": 214,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "extra-1",
+    "at": 330,
+    "kind": "drop-replies",
+    "node": 2,
+    "duration": 106
+   },
+   {
+    "id": "stop-2",
+    "at": 465,
+    "kind": "crash",
+    "node": 2
+   },
+   {
+    "id": "start-2",
+    "at": 495,
+    "kind": "restart",
+    "node": 2
+   },
+   {
+    "id": "stop-3",
+    "at": 616,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "start-3",
+    "at": 677,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "extra-3",
+    "at": 1147,
+    "kind": "request",
+    "node": 3,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-3"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

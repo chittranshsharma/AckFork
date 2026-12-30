@@ -4,12 +4,16 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 
+	"ackfork/evidence"
+	"ackfork/external"
 	"ackfork/history"
 	"ackfork/lab"
 	"ackfork/review"
@@ -20,6 +24,8 @@ import (
 type Engine struct {
 	Registry *review.Registry
 	Root     string // module root, needed to run exported tests
+
+	runs lab.Store
 }
 
 // Error is a refusal the caller can fix.
@@ -38,6 +44,8 @@ type Info struct {
 	Scenarios []lab.Recipe   `json:"scenarios"`
 	Profiles  []string       `json:"profiles"`
 	Limits    map[string]int `json:"limits"`
+
+	Strategies []string `json:"strategies"` // for reducing, the default first
 }
 
 // Run is one execution with its judgment.
@@ -45,13 +53,30 @@ type Run struct {
 	Trace  *lab.Trace  `json:"trace"`
 	Side   review.Side `json:"side"`
 	Shared int         `json:"shared,omitempty"` // events a fork has in common with its parent
+
+	Restore *lab.Restore    `json:"restore,omitempty"` // how a branch got to its starting point
+	Change  *lab.Divergence `json:"change,omitempty"`  // what is different from the parent
 }
 
+// Point is one exact place in a run and the work under way there.
+type Point struct {
+	Position lab.Position  `json:"position"`
+	Pending  []lab.Pending `json:"pending"` // empty where the run cannot be entered
+	Restore  *lab.Restore  `json:"restore,omitempty"`
+}
+
+// Pairing is a comparison of the full case. A reduced case never replaces it.
 type Pairing struct {
 	Review    *review.Review    `json:"review"`
 	Baseline  *lab.Trace        `json:"baseline"`
 	Candidate *lab.Trace        `json:"candidate"`
 	Reduction *review.Reduction `json:"reduction,omitempty"`
+	Reduced   *Pairing          `json:"reduced,omitempty"`
+	Signoff   review.Signoff    `json:"signoff"` // over both cases
+}
+
+func pairing(v *review.Review) *Pairing {
+	return &Pairing{Review: v, Baseline: v.Traces[0], Candidate: v.Traces[1], Signoff: review.SignOff(v, nil)}
 }
 
 type query struct {
@@ -61,6 +86,9 @@ type query struct {
 	Seed      int64           `json:"seed"`
 	At        int             `json:"at"`
 	Actions   []lab.Action    `json:"actions"`
+	Cursor    lab.Cursor      `json:"cursor"`
+	Change    lab.Change      `json:"change"`
+	Other     json.RawMessage `json:"other"`
 	Baseline  string          `json:"baseline"`
 	Candidate string          `json:"candidate"`
 	Separate  bool            `json:"separate"`
@@ -75,6 +103,8 @@ const maxBudget = 2000
 var labels = map[string]string{
 	"safe": "Replies after commit", "early": "Early confirmation", "stale": "Stale local read",
 	"silent": "Never answers claims", "refuse": "Refuses every claim",
+	"forgetful": "Forgets finished requests", "crossed": "Answers by seat", "stale-install": "Keeps old contents",
+	"lost-write": "Ignores failed writes", "parked": "Forgets queued claims",
 }
 
 func policy(id string) (review.InProcess, error) {
@@ -89,16 +119,20 @@ func policy(id string) (review.InProcess, error) {
 }
 
 // Handle answers one request. path has no leading slash.
-func (g *Engine) Handle(path string, body []byte) (any, error) {
+func (g *Engine) Handle(ctx context.Context, path string, body []byte) (any, error) {
 	switch path {
 	case "info":
 		return g.info(), nil
 	case "audit":
 		return audit(body)
 	case "verify":
-		return review.VerifyCase(body, true), nil
+		return evidence.CheckContext(ctx, body, evidence.Options{Replay: true, Checkpoints: &g.runs}), nil
+	case "assure":
+		return assure(body)
+	case "external":
+		return outside(body)
 	case "trace":
-		return open(body)
+		return g.open(ctx, body)
 	}
 	var q query
 	if len(body) > lab.MaxRecipe*2 {
@@ -113,7 +147,7 @@ func (g *Engine) Handle(path string, body []byte) (any, error) {
 		return nil, bad("request: trailing data")
 	}
 	if path == "generate" {
-		if !slices.Contains(lab.Profiles, q.Profile) {
+		if !lab.Generates(q.Profile) {
 			return nil, bad("unknown profile %q", q.Profile)
 		}
 		r := lab.Generate(q.Profile, q.Seed)
@@ -135,23 +169,43 @@ func (g *Engine) Handle(path string, body []byte) (any, error) {
 		return run(r, p)
 	case "fork":
 		return fork(r, q)
+	case "cursor", "branch", "diverge":
+		return g.travel(ctx, path, r, q)
 	case "review", "case", "export", "export/verify":
-		return g.pair(path, r, q)
+		return g.pair(ctx, path, r, q)
 	}
 	return nil, bad("unknown request %q", path)
 }
 
 func (g *Engine) info() Info {
-	i := Info{Engine: lab.Engine, Local: g.Registry != nil, CanVerify: g.Root != "", Builds: []review.Build{}, Scenarios: lab.Scenarios(), Profiles: lab.Profiles,
+	i := Info{Engine: lab.Engine, Local: g.Registry != nil, CanVerify: g.Root != "", Builds: []review.Build{}, Scenarios: lab.Scenarios(), Profiles: slices.Concat(lab.Profiles, lab.Families), Strategies: review.Strategies,
 		Limits: map[string]int{"horizon": lab.MaxHorizon, "actions": lab.MaxActions, "budget": maxBudget, "history": history.MaxRows * 512, "case": review.MaxCase}}
 	if g.Registry != nil {
 		i.Builds = g.Registry.List()
 	}
-	for _, id := range []string{"safe", "early", "stale", "silent", "refuse"} {
+	for _, id := range teaching.Names {
 		p, _ := policy(id)
 		i.Policies = append(i.Policies, p.Build())
 	}
 	return i
+}
+
+// assure checks a file again, now with a key that the person at the screen chose.
+func assure(b []byte) (any, error) {
+	var q struct {
+		File  string `json:"file"`
+		Trust string `json:"trust"`
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&q); err != nil {
+		return nil, bad("request: %v", err)
+	}
+	k, err := evidence.PublicKey([]byte(q.Trust))
+	if err != nil {
+		return nil, bad("trusted key: %v", err)
+	}
+	return evidence.Check([]byte(q.File), evidence.Options{Replay: true, Trust: k}), nil
 }
 
 func audit(b []byte) (any, error) {
@@ -168,15 +222,31 @@ func audit(b []byte) (any, error) {
 	return out, nil
 }
 
+// Outside is evidence from a real service, judged again from its records.
+type Outside struct {
+	Evidence    *external.Evidence `json:"evidence"`
+	Outcomes    []external.Outcome `json:"outcomes"`
+	Unavailable []string           `json:"unavailable"`
+}
+
+func outside(b []byte) (any, error) {
+	e, err := external.Decode(b)
+	if err != nil {
+		return nil, bad("%v", err)
+	}
+	_, all := e.Judge()
+	return Outside{e, all, external.Unavailable}, nil
+}
+
 // open judges a downloaded trace again. Its stored numbers are not trusted.
-func open(b []byte) (any, error) {
+func (g *Engine) open(ctx context.Context, b []byte) (any, error) {
 	var t lab.Trace
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&t); err != nil {
 		return nil, bad("trace: %v", err)
 	}
-	if t.Schema != lab.TraceSchema {
+	if t.Schema != lab.TraceSchema && t.Schema != lab.TraceSchema1 {
 		return nil, bad("trace schema %q, this build reads %q", t.Schema, lab.TraceSchema)
 	}
 	if err := t.Recipe.Validate(); err != nil {
@@ -184,6 +254,13 @@ func open(b []byte) (any, error) {
 	}
 	if !t.Sound() {
 		return nil, bad("this trace was changed after it was recorded")
+	}
+	// Imported data never supplies a snapshot or an executable. Reconstruct
+	// state once using the local built-in only for a matching full recording.
+	if who := teaching.All[t.Policy]; who != nil && t.Engine == lab.Engine && !t.Truncated {
+		if _, err := g.runs.Replay(ctx, &t, who); err != nil {
+			return nil, bad("trace: %v", err)
+		}
 	}
 	return &Run{Trace: &t, Side: review.Judge(review.Build{ID: t.Policy, Label: "Imported run"}, &t)}, nil
 }
@@ -224,6 +301,66 @@ func fork(parent lab.Recipe, q query) (any, error) {
 	return out, nil
 }
 
+// travel answers questions about one exact point of a run.
+func (g *Engine) travel(ctx context.Context, path string, r lab.Recipe, q query) (any, error) {
+	p, err := policy(q.Policy)
+	if err != nil {
+		return nil, err
+	}
+	refuse := func(err error) (any, error) {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, bad("%v", err)
+	}
+	l, built, err := g.runs.Open(ctx, r, p.Who)
+	if err != nil {
+		return refuse(err)
+	}
+	if path == "diverge" { // two branches, side by side
+		other, err := lab.DecodeRecipe(q.Other)
+		if err != nil {
+			return refuse(err)
+		}
+		m, _, err := g.runs.Open(ctx, other, p.Who)
+		if err != nil {
+			return refuse(err)
+		}
+		return lab.Diverge(l.Trace, m.Trace), nil
+	}
+	mode := func(how lab.Restore) *lab.Restore {
+		if how.Built = built; built > 0 {
+			how.Mode = "cold"
+		}
+		return &how
+	}
+	if path == "branch" {
+		t, how, err := l.Branch(ctx, q.Cursor, q.Change)
+		if err != nil {
+			return refuse(err)
+		}
+		d := lab.Diverge(l.Trace, t)
+		return &Run{Trace: t, Side: review.Judge(p.Build(), t), Shared: d.Shared, Restore: mode(how), Change: &d}, nil
+	}
+	if q.Cursor.Event == "" && q.Cursor.Parent == l.Trace.Digest { // a caller cannot know the ID before asking
+		q.Cursor = l.Cursor(q.Cursor.Seq, q.Cursor.Side)
+	}
+	at, err := l.Locate(q.Cursor)
+	if err != nil {
+		return refuse(err)
+	}
+	out := &Point{Position: at, Pending: []lab.Pending{}}
+	if !at.Exact {
+		return out, nil
+	}
+	items, how, err := l.PendingAt(at)
+	if err != nil {
+		return refuse(err)
+	}
+	out.Pending, out.Restore = items, mode(how)
+	return out, nil
+}
+
 func (g *Engine) runner(id string, separate bool) (review.Runner, error) {
 	if !separate {
 		return policy(id)
@@ -238,7 +375,23 @@ func (g *Engine) runner(id string, separate bool) (review.Runner, error) {
 	return p, nil
 }
 
-func (g *Engine) pair(path string, r lab.Recipe, q query) (any, error) {
+// leaving refuses to start another run once nobody waits for the answer. A
+// reduction can take hundreds of runs, and each would be a new process.
+type leaving struct {
+	review.Runner
+	ctx context.Context
+}
+
+func (l leaving) Volatile() bool { return review.IsVolatile(l.Runner) }
+
+func (l leaving) Run(r lab.Recipe) (*lab.Trace, error) {
+	if err := l.ctx.Err(); err != nil {
+		return nil, err
+	}
+	return l.Runner.Run(r)
+}
+
+func (g *Engine) pair(ctx context.Context, path string, r lab.Recipe, q query) (any, error) {
 	b, err := g.runner(q.Baseline, q.Separate)
 	if err != nil {
 		return nil, err
@@ -247,7 +400,24 @@ func (g *Engine) pair(path string, r lab.Recipe, q query) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	v := review.Compare(r, b, c)
+	b, c = leaving{b, ctx}, leaving{c, ctx}
+	// The viewer requires both traces. An unavailable build must never
+	// turn into a successful response with null events.
+	compare := func(recipe lab.Recipe) (*review.Review, error) {
+		result := review.Compare(recipe, b, c)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if result.Traces[0] == nil || result.Traces[1] == nil {
+			return nil, fmt.Errorf("comparison could not finish: %s", strings.Join(result.Reasons, " "))
+		}
+		return result, nil
+	}
+	v, err := compare(r)
+	if err != nil {
+		return nil, err
+	}
+	out := pairing(v)
 	var d *review.Reduction
 	var small *review.Review
 	if q.Reduce {
@@ -255,26 +425,56 @@ func (g *Engine) pair(path string, r lab.Recipe, q query) (any, error) {
 			q.Budget = 600
 		}
 		if q.Strategy == "" {
-			q.Strategy = review.Paired
+			q.Strategy = review.Strategies[0]
 		}
 		if q.Budget < 1 || q.Budget > maxBudget || !review.KnownStrategy(q.Strategy) {
-			return nil, bad("budget must be 1 to %d and strategy paired, recovery-aware or baseline-only", maxBudget)
+			return nil, bad("budget must be 1 to %d and strategy %s", maxBudget, strings.Join(review.Strategies, ", "))
 		}
 		x := review.Reduce(r, b, c, q.Strategy, review.Limits{Calls: q.Budget})
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if d = &x; x.Error != "" {
 			if path == "review" {
-				return Pairing{Review: v, Baseline: v.Traces[0], Candidate: v.Traces[1], Reduction: d}, nil
+				out.Reduction = d
+				return *out, nil
 			}
 			return nil, bad("%s", x.Error)
 		}
-		small = review.Compare(x.Reduced, b, c)
+		small, err = compare(x.Reduced)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err // whatever was decided after the caller left is worth nothing
 	}
 	switch path {
 	case "review":
-		if small != nil {
-			v = small
+		// Separate processes remain authoritative for the verdict. Retain a
+		// matching local reconstruction for the debugger, never for controls.
+		if q.Separate {
+			for _, pair := range []*review.Review{v, small} {
+				if pair == nil {
+					continue
+				}
+				for _, tr := range pair.Traces {
+					if tr == nil || tr.Truncated || tr.Engine != lab.Engine {
+						continue
+					}
+					if who := teaching.All[tr.Policy]; who != nil {
+						_, _ = g.runs.Replay(ctx, tr, who) // a mismatch stays recorded-only
+					}
+				}
+			}
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 		}
-		return Pairing{Review: v, Baseline: v.Traces[0], Candidate: v.Traces[1], Reduction: d}, nil
+		if out.Reduction = d; small != nil {
+			out.Reduced, out.Signoff = pairing(small), review.SignOff(v, small)
+		}
+		return *out, nil
 	case "case":
 		return review.NewCase(v, d, small), nil
 	}
@@ -288,9 +488,9 @@ func (g *Engine) pair(path string, r lab.Recipe, q query) (any, error) {
 	if g.Root == "" {
 		return nil, bad("running the exported test needs the local server and a Go toolchain")
 	}
-	out, err := x.Verify(g.Root)
+	runs, err := x.Verify(g.Root)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"export": x, "outcomes": out}, nil
+	return map[string]any{"export": x, "outcomes": runs}, nil
 }

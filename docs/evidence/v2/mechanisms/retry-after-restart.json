@@ -1,0 +1,270 @@
+{
+  "auditOfTheRecordingAlone": {
+    "schema": "ackfork.audit/v1",
+    "status": "violation",
+    "experiment": "lab",
+    "resource": "show-01/A17",
+    "contract": "violated",
+    "completion": "resolved",
+    "evidence": "complete",
+    "findings": [
+      {
+        "rule": "not-linearizable",
+        "breaks": true,
+        "records": [
+          "e226",
+          "e370"
+        ],
+        "requests": [
+          "req-asha",
+          "final-read"
+        ],
+        "text": "The seat started free and nobody won it, yet asha was refused."
+      }
+    ],
+    "gaps": [],
+    "unresolved": [],
+    "attempts": [
+      {
+        "id": "claim-asha#1",
+        "request": "req-asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "invoked": "e62",
+        "observed": [
+          "e192"
+        ],
+        "results": [
+          "timeout"
+        ]
+      },
+      {
+        "id": "claim-asha#2",
+        "request": "req-asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "invoked": "e195",
+        "observed": [
+          "e202"
+        ],
+        "results": [
+          "retry"
+        ]
+      },
+      {
+        "id": "claim-asha#3",
+        "request": "req-asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "invoked": "e205",
+        "observed": [
+          "e226"
+        ],
+        "results": [
+          "occupied"
+        ]
+      },
+      {
+        "id": "final-read#1",
+        "request": "final-read",
+        "op": "read",
+        "invoked": "e332",
+        "observed": [
+          "e335"
+        ],
+        "results": [
+          "retry"
+        ]
+      },
+      {
+        "id": "final-read#2",
+        "request": "final-read",
+        "op": "read",
+        "invoked": "e338",
+        "observed": [
+          "e370"
+        ],
+        "results": [
+          "owned"
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "id": "req-asha",
+        "kind": "reserve",
+        "request": "req-asha",
+        "buyer": "asha",
+        "result": "occupied",
+        "owner": "asha",
+        "attempts": [
+          "claim-asha#1",
+          "claim-asha#2",
+          "claim-asha#3"
+        ],
+        "call": 62,
+        "return": 226
+      },
+      {
+        "id": "final-read#1",
+        "kind": "read",
+        "request": "final-read",
+        "result": "unresolved",
+        "attempts": [
+          "final-read#1"
+        ],
+        "call": 332
+      },
+      {
+        "id": "final-read#2",
+        "kind": "read",
+        "request": "final-read",
+        "result": "owned",
+        "owner": "asha",
+        "attempts": [
+          "final-read#2"
+        ],
+        "call": 338,
+        "return": 370
+      }
+    ],
+    "checker": {
+      "engines": [
+        "porcupine v1.3.1",
+        "exhaustive enumerator"
+      ],
+      "operations": 3
+    }
+  },
+  "correctVersion": "no problem found",
+  "finding": {
+    "rule": "not-linearizable",
+    "breaks": true,
+    "records": [
+      "e226",
+      "e370"
+    ],
+    "requests": [
+      "req-asha",
+      "final-read"
+    ],
+    "text": "The seat started free and nobody won it, yet asha was refused."
+  },
+  "mechanism": {
+    "policy": "forgetful",
+    "cause": "Snapshots leave out the table of finished requests.",
+    "trigger": "Every node restarts from a snapshot between a lost answer and its retry.",
+    "fix": "The table is part of the replicated state and travels in the snapshot.",
+    "family": "rolling-restart",
+    "scenario": "retry-after-restart",
+    "rule": "not-linearizable",
+    "without": [
+      "stop-a",
+      "start-a",
+      "stop-b",
+      "start-b",
+      "stop-c",
+      "start-c"
+    ]
+  },
+  "problem": "contract violated [not-linearizable]: The seat started free and nobody won it, yet asha was refused.",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "retry-after-restart",
+    "note": "The answer is lost, all nodes restart from snapshots, and the client asks again under the same request ID.",
+    "seed": 5,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "snapshotEvery": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "drop-a",
+        "at": 200,
+        "kind": "drop-replies",
+        "node": 1,
+        "duration": 60
+      },
+      {
+        "id": "claim-asha",
+        "at": 210,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "stop-a",
+        "at": 300,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "start-a",
+        "at": 360,
+        "kind": "restart",
+        "node": 1
+      },
+      {
+        "id": "stop-b",
+        "at": 400,
+        "kind": "crash",
+        "node": 2
+      },
+      {
+        "id": "start-b",
+        "at": 460,
+        "kind": "restart",
+        "node": 2
+      },
+      {
+        "id": "stop-c",
+        "at": 500,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "start-c",
+        "at": 560,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  }
+}

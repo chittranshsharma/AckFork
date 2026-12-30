@@ -16,8 +16,18 @@ export interface Action {
 export interface Expect { deadline: number; resolve: string[]; confirmed: number; finalRead?: string; converge?: boolean }
 export interface Recipe {
   schema: string; name: string; note?: string; seed: number; nodes: number; resource: string; horizon: number; minDelay: number; maxDelay: number; flush: number
-  apply: number; snapshotEvery?: number; retry: { timeout: number; backoff: number; maxAttempts: number }; actions: Action[]; expect: Expect; parent?: { digest: string; at: number }
+  apply: number; snapshotEvery?: number; retry: { timeout: number; backoff: number; maxAttempts: number }; actions: Action[]; expect: Expect; cuts?: Cut[]; parent?: Parent
 }
+export interface Parent { digest: string; at: number; seq?: number; side?: string; event?: string }
+export interface Edit { op: string; item: string; until?: number }
+export interface Cut { unit: number; events: number; prefix: string; at: number; edits?: Edit[]; do?: Action[] }
+export interface Cursor { parent: string; seq: number; side: string; at: number; event: string }
+export interface Pending { id: string; kind: string; at: number; node?: number; msg?: Msg; request?: string; result?: string; allowed: string[]; why?: string }
+export interface Restore { mode: string; built: number; checkpoint: number; advanced: number; skipped: number }
+export interface Point { position: { cursor: Cursor; exact: boolean; first: number; last: number; kind: string; reason: string; inTick: number; ofTick: number }; pending: Pending[]; restore?: Restore }
+/** Result, owner and receipt. Empty when no answer was seen. */
+export interface Answer { client: string; request: string; op: string; a: [string, string, string]; b: [string, string, string] }
+export interface Divergence { shared: number; edits: number[]; gone: number[]; a: number; b: number; answers: Answer[] }
 export interface Row { type: string; id: string; ord?: number; client?: string; op?: string; resource?: string; buyer?: string; request: string; attempt: string; result?: string; owner?: string; receipt?: string }
 export interface HistoryFile {
   envelope: { experiment: string; contract: { id: string; resource: string }; provenance: { kind: string; source: string }; ordering: { source: string }; window: { complete: boolean; closedWorld: boolean } }
@@ -53,13 +63,28 @@ export interface Reduction {
   attempts: { change: string; accepted: boolean; reason: string; calls: number }[]; kept: { id: string; pinned: boolean; why: string }[]
   calls: number; oneMinimal: boolean; stop: string; error?: string
 }
-export interface Run { trace: Trace; side: Side; shared?: number }
-export interface Pairing { review: Review; baseline: Trace; candidate: Trace; reduction?: Reduction }
+export interface Run { trace: Trace; side: Side; shared?: number; restore?: Restore; change?: Divergence }
+export interface Pairing { review: Review; baseline: Trace; candidate: Trace; reduction?: Reduction; reduced?: Pairing }
 export interface Case {
   schema: string; name: string; engine: string; provenance: string; full?: { baseline: Trace; candidate: Trace }; reduced?: { baseline: Trace; candidate: Trace }
   import?: HistoryFile; reduction?: Reduction; review?: Review; reducedReview?: Review; audit?: Audit; reproduce: string[]
 }
-export interface Info { engine: string; local: boolean; canVerify: boolean; builds: Build[]; policies: Build[]; scenarios: Recipe[]; profiles: string[]; limits: Record<string, number> }
+export interface Info { engine: string; local: boolean; canVerify: boolean; builds: Build[]; policies: Build[]; scenarios: Recipe[]; profiles: string[]; strategies: string[]; limits: Record<string, number> }
 export interface Verification { status: string; consistent: boolean; decision?: string; reduced?: string; audit?: string; replayed: number; discrepancies: string[]; notes: string[] }
+export interface Tally { target: string; mode: string; runs: number; kept: number; broke: number; silent: number; unusable: number }
+export interface Target { id: string; label: string; service: { name: string; version: string; protocol: string }; files: Record<string, string> }
+/** What clients of a real service saw. See external/evidence.go. */
+export interface OutsideEvidence {
+  evidence: {
+    experiment: { name: string; resource: string }; baseline: Target; candidate: Target; repeat: number; system: string
+    runs: { target: string; mode: string; n: number; history: string; losses?: { step: number; fault: string }[] }[]; verdict: { status: string; reasons: string[]; tallies: Tally[] }
+  }
+  outcomes: { target: string; mode: string; n: number; result: string; why: string; planned: boolean }[]; unavailable: string[]
+}
+export interface Level { name: string; status: string; text: string }
+export interface Assured extends Verification {
+  levels: Level[]; signer?: string; external?: { status: string }
+  manifest?: { stable: { source: { revision: string; state: string; files: number; tree: string }; toolchain: string; target: string; members: Record<string, string>; artifacts: Record<string, string>; exports: Record<string, string> } }
+}
 export interface Exported { slug: string; files: Record<string, string>; commands: string[] }
 export interface TestRun { target: string; expected: string; passed: boolean; asExpected: boolean; assertion: string }

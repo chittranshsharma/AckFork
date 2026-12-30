@@ -1,0 +1,325 @@
+{
+  "schema": "ackfork.regression/v1",
+  "name": "disk-failure",
+  "rule": "double-confirmation",
+  "baseline": "lost-write",
+  "candidate": "safe",
+  "reduced": {
+    "schema": "ackfork.recipe/v2",
+    "name": "disk-failure",
+    "note": "B's disk refuses the write that a majority depended on. Then A goes away.",
+    "seed": 3,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "stop-c",
+        "at": 150,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "disk-b",
+        "at": 180,
+        "kind": "fail-disk",
+        "node": 2
+      },
+      {
+        "id": "claim-asha",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "stop-a",
+        "at": 420,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "reboot-b",
+        "at": 450,
+        "kind": "reboot",
+        "node": 2
+      },
+      {
+        "id": "start-c",
+        "at": 460,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1000,
+        "kind": "request",
+        "node": 2,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      }
+    ],
+    "expect": {
+      "deadline": 1950,
+      "resolve": [
+        "req-asha",
+        "req-kabir"
+      ],
+      "confirmed": 1
+    }
+  },
+  "full": {
+    "schema": "ackfork.recipe/v2",
+    "name": "disk-failure",
+    "note": "B's disk refuses the write that a majority depended on. Then A goes away.",
+    "seed": 3,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "stop-c",
+        "at": 150,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "disk-b",
+        "at": 180,
+        "kind": "fail-disk",
+        "node": 2
+      },
+      {
+        "id": "claim-asha",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "stop-a",
+        "at": 420,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "reboot-b",
+        "at": 450,
+        "kind": "reboot",
+        "node": 2
+      },
+      {
+        "id": "start-c",
+        "at": 460,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1000,
+        "kind": "request",
+        "node": 2,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      },
+      {
+        "id": "start-a",
+        "at": 1300,
+        "kind": "restart",
+        "node": 1
+      }
+    ],
+    "expect": {
+      "deadline": 1950,
+      "resolve": [
+        "req-asha",
+        "req-kabir"
+      ],
+      "confirmed": 1
+    }
+  },
+  "swapped": {
+    "schema": "ackfork.recipe/v1",
+    "name": "disk-failure",
+    "note": "B's disk refuses the write that a majority depended on. Then A goes away.",
+    "seed": 3,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "claim-asha",
+        "at": 1000,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "claim-kabir",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      }
+    ],
+    "expect": {
+      "deadline": 1950,
+      "resolve": [
+        "req-asha",
+        "req-kabir"
+      ],
+      "confirmed": 1
+    }
+  },
+  "neighbor": {
+    "schema": "ackfork.recipe/v2",
+    "name": "disk-failure",
+    "note": "B's disk refuses the write that a majority depended on. Then A goes away.",
+    "seed": 4,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "stop-c",
+        "at": 150,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "disk-b",
+        "at": 180,
+        "kind": "fail-disk",
+        "node": 2
+      },
+      {
+        "id": "claim-asha",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "stop-a",
+        "at": 420,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "reboot-b",
+        "at": 450,
+        "kind": "reboot",
+        "node": 2
+      },
+      {
+        "id": "start-c",
+        "at": 460,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1000,
+        "kind": "request",
+        "node": 2,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      },
+      {
+        "id": "start-a",
+        "at": 1300,
+        "kind": "restart",
+        "node": 1
+      }
+    ],
+    "expect": {
+      "deadline": 1950,
+      "resolve": [
+        "req-asha",
+        "req-kabir"
+      ],
+      "confirmed": 1
+    }
+  }
+}

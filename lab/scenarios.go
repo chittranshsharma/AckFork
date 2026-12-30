@@ -1,6 +1,7 @@
 package lab
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 
@@ -93,7 +94,7 @@ func Scenarios() []Recipe {
 		read(1500, "final-read", "kabir", 3),
 	}
 	catchUp.Expect = bothClaims(1900)
-	return []Recipe{last, calm, stale, heal, restart, catchUp}
+	return append([]Recipe{last, calm, stale, heal, restart, catchUp}, faultScenarios()...)
 }
 
 // Scenario finds a shipped recipe by name.
@@ -123,7 +124,7 @@ next:
 // Calm removes every fault and keeps the client inputs. It is the control run.
 func Calm(r Recipe) Recipe {
 	out := r
-	out.Actions, out.Parent = nil, nil
+	out.Actions, out.Parent, out.Cuts, out.Schema = nil, nil, nil, RecipeSchema
 	for _, a := range r.Actions {
 		if a.Kind == "request" || a.Kind == "campaign" {
 			out.Actions = append(out.Actions, a)
@@ -138,6 +139,9 @@ var Profiles = []string{"normal", "isolated-leader", "dropped-reply", "crash-rep
 // Generate draws a schedule from a profile and a seed. The same pair always
 // gives the same recipe. Every fault ends by tick 1600, and answers are due by 3300.
 func Generate(profile string, seed int64) Recipe {
+	if slices.Contains(Families, profile) {
+		return generateFamily(profile, seed)
+	}
 	r := base(profile, "", seed)
 	r.Name, r.Horizon = profile+" "+strconv.FormatInt(seed, 10), 3400
 	r.Retry = Retry{Timeout: 600, Backoff: 40, MaxAttempts: 50}

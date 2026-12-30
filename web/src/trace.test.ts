@@ -19,6 +19,13 @@ test('the two confirmations come from the client history itself', () => {
   assert.match(headline(safe.trace, safe.side), /went to Kabir/)
 })
 
+test('an old file without a list of inputs still opens', () => {
+  const t = structuredClone(early.trace)
+  ;(t.recipe as { actions: unknown }).actions = null
+  assert.equal(indexTrace(t, early.side).clients.length, indexTrace(early.trace, early.side).clients.length)
+  assert.equal(headline(t, early.side), 'Seat A17 was confirmed twice.')
+})
+
 test('stored disks match an independent replay of persist events', () => {
   for (const r of early.side.replies.filter((x) => x.index)) {
     const has = statesAt(early.trace, r.sent).flatMap((s, i) => (s.durable >= r.index && s.log.some((l) => l.i === r.index && l.t === r.term) ? [i + 1] : []))

@@ -19,14 +19,15 @@ const Protocol = "ackfork.build/v1"
 
 // Info is what a build says about itself.
 type Info struct {
-	Protocol string `json:"protocol"`
-	Recipe   string `json:"recipe"`
-	Trace    string `json:"trace"`
-	Engine   string `json:"engine"`
-	Label    string `json:"label"`
-	Teaching bool   `json:"teaching"`
-	Go       string `json:"go"`
-	Revision string `json:"revision,omitempty"`
+	Protocol string   `json:"protocol"`
+	Recipe   string   `json:"recipe"`
+	Recipes  []string `json:"recipes,omitempty"` // every recipe schema it runs. Older builds leave it out.
+	Trace    string   `json:"trace"`
+	Engine   string   `json:"engine"`
+	Label    string   `json:"label"`
+	Teaching bool     `json:"teaching"`
+	Go       string   `json:"go"`
+	Revision string   `json:"revision,omitempty"`
 }
 
 // Main runs the protocol for one responder and exits.
@@ -43,7 +44,7 @@ func serve(who lab.Responder, label string, teaching bool) error {
 	}
 	switch os.Args[1] {
 	case "describe":
-		i := Info{Protocol: Protocol, Recipe: lab.RecipeSchema, Trace: lab.TraceSchema, Engine: lab.Engine, Label: label, Teaching: teaching}
+		i := Info{Protocol: Protocol, Recipe: lab.RecipeSchema, Recipes: []string{lab.RecipeSchema, lab.RecipeSchema2}, Trace: lab.TraceSchema, Engine: lab.Engine, Label: label, Teaching: teaching}
 		if b, ok := debug.ReadBuildInfo(); ok {
 			i.Go = b.GoVersion
 			for _, s := range b.Settings {

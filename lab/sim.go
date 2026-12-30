@@ -2,9 +2,11 @@ package lab
 
 import (
 	"container/heap"
+	"context"
 	"fmt"
 	"reflect"
 	"sort"
+	"sync/atomic"
 
 	"ackfork/history"
 	"ackfork/raft"
@@ -15,7 +17,9 @@ const clientDelay = 5 // ticks between a client and a node, each way
 // Local is all a responder may consult: what one node believes on its own.
 type Local struct {
 	Leader bool
+	Known  bool // it knows of a leader, itself or another node
 	Owner  string
+	Saved  map[string]raft.Saved // answers by request ID. Read only.
 }
 
 // Responder decides when a node answers its client. The consensus engine does
@@ -29,6 +33,16 @@ type Responder interface {
 	// Applied turns the committed outcome into a reply. Nil stays silent.
 	Applied(c raft.Command, out raft.Outcome) *raft.Outcome
 }
+
+// Rebuilder is a fault in how a node comes back. It may damage the volatile
+// state after a restart or after a snapshot from the leader was installed. Only
+// package teaching implements it.
+type Rebuilder interface {
+	Rebuild(how string, old, next raft.State) raft.State // how: restart | install
+}
+
+// Shrugger is a node that ignores a failed disk write. A correct node stops.
+type Shrugger interface{ IgnoresFailedWrites() }
 
 // Safe answers only with an applied outcome.
 type Safe struct{}
@@ -52,7 +66,7 @@ type Options struct {
 // item is one scheduled event. Everything pending is plain data, so a
 // simulation can be copied at any point.
 type item struct {
-	at, class, ord int // class 0 is external input, which goes first within a tick
+	at, class, ord int // class 0 is external input, which goes first within a tick. -1 was moved here by a branch
 	kind           string
 	node, inc      int
 	n              int // timer generation, apply index or attempt number
@@ -63,6 +77,7 @@ type item struct {
 	request        string
 	out            *raft.Outcome
 	hint           int
+	lost           bool // a branch decided that this never arrives
 }
 
 type queue []item
@@ -109,6 +124,10 @@ type host struct {
 	waiting  map[int]waiter // by log index
 	crashAt  string
 	quietTo  int // replies are lost until this tick
+	slowTo   int // replies take slowBy more ticks until this tick
+	slowBy   int
+	failing  bool // the next disk write fails
+	torn     bool // a write failed and the node went on. Nothing after it can be read back.
 	view     View
 	log      []Cell
 }
@@ -121,6 +140,12 @@ type call struct {
 	done     bool // a definitive reply arrived
 }
 
+// mark ties the events first..last to the unit that recorded them.
+type mark struct {
+	unit, first, last int
+	kind              string
+}
+
 type fault struct {
 	Action
 	until int
@@ -128,23 +153,29 @@ type fault struct {
 
 // Sim is a run in progress. Copy it with Clone to checkpoint.
 type Sim struct {
-	r      Recipe
-	acts   []Action
-	who    Responder
-	opt    Options
-	now    int
-	ord    int
-	q      queue
-	hosts  []host
-	calls  map[string]*call
-	links  map[[2]int]int
-	group  []int // partition group per node, nil when whole
-	faults []fault
-	lose   map[string]bool // message IDs to lose
-	sends  int             // node messages sent since opt.DropFrom
-	cells  int             // log cells stored in views so far
-	watch  observer
-	t      Trace
+	r       Recipe
+	acts    []Action
+	who     Responder
+	opt     Options
+	now     int
+	ord     int
+	q       queue
+	hosts   []host
+	calls   map[string]*call
+	links   map[[2]int]int
+	group   []int // partition group per node, nil when whole
+	faults  []fault
+	lose    map[string]bool // message IDs to lose
+	damaged bool            // a node went on after a failed write
+	sends   int             // node messages sent since opt.DropFrom
+	work    []int           // nodes with effects still to perform in this dispatch, innermost last
+	units   int             // units of work done since tick zero
+	ran     int             // units done by this copy itself
+	cut     int             // branch points already applied
+	marks   []mark          // which unit recorded which events
+	cells   int             // log cells stored in views so far
+	watch   observer
+	t       Trace
 }
 
 // NewSim prepares a run. It does not start it.
@@ -170,10 +201,21 @@ func NewSim(r Recipe, who Responder, opt Options) (*Sim, error) {
 		}
 		s.boot(i, 0)
 	}
-	for i, a := range s.acts {
-		heap.Push(&s.q, item{at: a.At, class: 0, ord: i, kind: "action", action: i})
-	}
+	s.work = nil // booting asks for timers only
+	s.marks = append(s.marks, mark{0, 1, len(s.t.Events), "boot"})
+	s.schedule(0)
 	return s, nil
+}
+
+// schedule queues the external inputs from an index on.
+func (s *Sim) schedule(from int) {
+	s.acts = s.r.ordered()
+	for i, a := range s.acts[from:] {
+		heap.Push(&s.q, item{at: a.At, class: 0, ord: from + i, kind: "action", action: from + i})
+	}
+	for _, c := range s.r.Cuts { // done at a branch point, never from the queue
+		s.acts = append(s.acts, c.Do...)
+	}
 }
 
 // Run executes a recipe to its horizon.
@@ -188,13 +230,22 @@ func RunWith(r Recipe, who Responder, opt Options) (*Trace, error) {
 }
 
 // Finish runs whatever is left.
-func (s *Sim) Finish() (t *Trace, err error) {
+func (s *Sim) Finish() (*Trace, error) { return s.finish(context.Background(), nil) }
+
+// finish calls each after every unit, and stops early if ctx ends.
+func (s *Sim) finish(ctx context.Context, each func()) (t *Trace, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			t, err = nil, fmt.Errorf("engine stopped at tick %d: %v", s.now, p)
 		}
 	}()
 	for s.Step() {
+		if each != nil {
+			each()
+		}
+		if s.ran%256 == 0 && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 	}
 	s.close()
 	return &s.t, nil
@@ -203,34 +254,94 @@ func (s *Sim) Finish() (t *Trace, err error) {
 // Events returns how many events were recorded so far.
 func (s *Sim) Events() int { return len(s.t.Events) }
 
-// Step performs the next scheduled item. It returns false at the end.
+// Step performs the next unit of work. It returns false at the end.
+//
+// One scheduled item can record many events. Its work is cut into units: taking
+// in the item, then each effect the node asked for. What is left of an item is
+// plain data in s.work and host.out, so a run can be copied between any two
+// units and go on from there. A unit itself is one atomic step of the model.
 func (s *Sim) Step() bool {
-	if len(s.q) == 0 || s.t.Truncated {
+	if s.t.Truncated {
 		return false
 	}
-	end := s.r.Horizon
-	if s.opt.StopAt > 0 {
-		end = min(end, s.opt.StopAt-1)
-	}
-	if s.q[0].at > end {
+	before := len(s.t.Events)
+	kind := s.unit()
+	if kind == "" {
 		return false
+	}
+	for len(s.work) > 0 && !s.hosts[s.work[len(s.work)-1]].ready() {
+		s.work = s.work[:len(s.work)-1]
+	}
+	s.units++
+	s.ran++
+	dispatched.Add(1)
+	if len(s.t.Events) > before {
+		s.marks = append(s.marks, mark{s.units, before + 1, len(s.t.Events), kind})
+	}
+	return true
+}
+
+// dispatched counts units done by every simulation in this process. Tests use it
+// to catch a restore that quietly replays from the start.
+var dispatched atomic.Int64
+
+// Dispatched returns how many units of work this process has done.
+func Dispatched() int64 { return dispatched.Load() }
+
+// unit does one piece of work and says what kind it was, or nothing at the end.
+func (s *Sim) unit() string {
+	if s.cut < len(s.r.Cuts) && s.r.Cuts[s.cut].Unit == s.units {
+		s.cut++
+		s.apply(s.cut)
+		return "branch"
+	}
+	if len(s.work) > 0 {
+		n := s.work[len(s.work)-1]
+		h := &s.hosts[n]
+		e := h.out[0]
+		if e.Kind != "persist" {
+			h.out = h.out[1:]
+			s.perform(n, e)
+			return e.Kind
+		}
+		h.flushing = true
+		if s.r.Flush > 0 {
+			s.push(s.r.Flush, item{kind: "flush", node: n, inc: h.inc, cause: e.cause})
+		} else {
+			s.flush(n, e.cause)
+		}
+		return "persist"
+	}
+	if len(s.q) == 0 || s.q[0].at > s.end() {
+		return ""
 	}
 	if len(s.t.Events) >= MaxEvents || s.cells >= MaxCells {
 		s.t.Truncated = true
-		return false
+		return ""
 	}
 	it := heap.Pop(&s.q).(item)
 	s.now = it.at
 	s.handle(it)
-	return true
+	return it.kind
 }
+
+// end is the last tick this run may reach.
+func (s *Sim) end() int {
+	if s.opt.StopAt > 0 {
+		return min(s.r.Horizon, s.opt.StopAt-1)
+	}
+	return s.r.Horizon
+}
+
+// ready reports whether a node can perform its next effect now.
+func (h *host) ready() bool { return h.up && !h.flushing && len(h.out) > 0 }
 
 func (s *Sim) close() {
 	if !s.t.Truncated { // the recorder ran to the end, not to the last event
-		s.now = s.r.Horizon
-		if s.opt.StopAt > 0 {
-			s.now = min(s.now, s.opt.StopAt-1)
-		}
+		s.now = s.end()
+	}
+	for ; s.cut < len(s.r.Cuts); s.cut++ {
+		s.t.Skipped = append(s.t.Skipped, fmt.Sprintf("branch %d: the run ended before this point", s.cut+1))
 	}
 	// The recorder closes with some calls still open. Say so instead of leaving a hole.
 	for _, a := range s.acts {
@@ -242,6 +353,7 @@ func (s *Sim) close() {
 	s.t.History.Ended, s.t.History.EndCount = !s.t.Truncated, len(s.t.History.Rows)
 	s.t.Converged = s.converged()
 	s.t.Digest = s.t.digest()
+	s.t.Identity = s.t.identity()
 }
 
 // Clone copies the simulation so both copies continue independently.
@@ -263,10 +375,14 @@ func (s *Sim) Clone() *Sim {
 	c.group = append([]int(nil), s.group...)
 	c.faults = append([]fault(nil), s.faults...)
 	c.watch = s.watch.clone()
-	c.t.Events = append([]Event(nil), s.t.Events...)
-	c.t.History.Rows = append([]history.Row{}, s.t.History.Rows...)
-	c.t.Violations = append([]Violation{}, s.t.Violations...)
-	c.t.Skipped = append([]string{}, s.t.Skipped...)
+	c.work, c.ran = append([]int(nil), s.work...), 0
+	// Recorded items never change once written. Cutting the capacity makes the
+	// next append of either copy go to memory of its own.
+	c.t.Events = s.t.Events[:len(s.t.Events):len(s.t.Events)]
+	c.t.History.Rows = s.t.History.Rows[:len(s.t.History.Rows):len(s.t.History.Rows)]
+	c.t.Violations = s.t.Violations[:len(s.t.Violations):len(s.t.Violations)]
+	c.t.Skipped = s.t.Skipped[:len(s.t.Skipped):len(s.t.Skipped)]
+	c.marks = s.marks[:len(s.marks):len(s.marks)]
 	return &c
 }
 
@@ -339,7 +455,11 @@ func (s *Sim) boot(n, cause int) {
 	h := &s.hosts[n]
 	h.inc++
 	h.up, h.out, h.flushing, h.waiting = true, nil, false, map[int]waiter{}
+	h.failing, h.torn = false, false // recovery cuts the log at the damaged record
 	h.raft = raft.New(n, s.r.Nodes, s.chance(0, n, h.inc), h.disk)
+	if f, ok := s.who.(Rebuilder); ok {
+		h.raft = f.Rebuild("restart", h.raft, h.raft)
+	}
 	s.watch.restart(n, h.raft.Applied)
 	s.record(Event{Kind: "start", Node: n, Cause: cause, Term: h.raft.Term, Index: h.raft.Snap.Index})
 	s.step(n, raft.Input{Kind: "boot"}, cause)
@@ -355,7 +475,15 @@ func (s *Sim) crash(n, cause int, note string) {
 // step feeds one input to a node and queues what it asks for.
 func (s *Sim) step(n int, in raft.Input, cause int) {
 	h := &s.hosts[n]
-	next, effects := raft.Step(h.raft, in)
+	next, effects, why := s.stepRaft(h.raft, in)
+	if why != "" {
+		s.record(Event{Kind: "input", Node: n, Cause: cause, Note: why})
+		s.crash(n, cause, "stopped itself: "+why)
+		return
+	}
+	if f, ok := s.who.(Rebuilder); ok && in.Kind == "message" && next.Snap.Index > h.raft.Snap.Index {
+		next = f.Rebuild("install", h.raft, next)
+	}
 	moved := next.Applied != h.raft.Applied
 	h.raft = next
 	if moved {
@@ -379,26 +507,22 @@ func (s *Sim) step(n int, in raft.Input, cause int) {
 		}
 	}
 	s.watch.logs(s, n)
-	s.drain(n)
+	s.work = append(s.work, n)
 }
 
-// drain performs queued effects in order and stops at an unfinished flush.
-func (s *Sim) drain(n int) {
-	h := &s.hosts[n]
-	for h.up && !h.flushing && len(h.out) > 0 {
-		e := h.out[0]
-		if e.Kind == "persist" {
-			h.flushing = true
-			if s.r.Flush > 0 {
-				s.push(s.r.Flush, item{kind: "flush", node: n, inc: h.inc, cause: e.cause})
-				return
+// stepRaft runs the engine. A contradiction inside it is a bug and stops the run,
+// unless a disk lost acknowledged data before. Then the node noticing it is the
+// expected end, and it halts as a real one would.
+func (s *Sim) stepRaft(st raft.State, in raft.Input) (next raft.State, out []raft.Effect, why string) {
+	if s.damaged {
+		defer func() {
+			if p := recover(); p != nil {
+				why = fmt.Sprint(p)
 			}
-			s.flush(n, e.cause)
-			continue
-		}
-		h.out = h.out[1:]
-		s.perform(n, e)
+		}()
 	}
+	next, out = raft.Step(st, in)
+	return
 }
 
 func (s *Sim) flush(n, cause int) {
@@ -411,6 +535,21 @@ func (s *Sim) flush(n, cause int) {
 		s.crash(n, cause, "before the write reached disk")
 		return
 	}
+	refused := h.failing
+	if refused {
+		h.failing = false
+		if _, ok := s.who.(Shrugger); !ok {
+			s.crash(n, cause, "stopped because the disk refused a write")
+			return
+		}
+		h.torn, s.damaged = true, true
+	}
+	if refused || h.torn && p.Snap == nil { // a later snapshot rewrites the whole file
+		h.out, h.flushing = h.out[1:], false
+		s.record(Event{Kind: "write-lost", Node: n, Cause: cause, Term: p.Term, Note: "the disk refused the write, and the node went on"})
+		return
+	}
+	h.torn = false
 	h.disk = h.disk.With(p)
 	if s.opt.Save != nil {
 		if err := s.opt.Save(n, p); err != nil {
@@ -501,7 +640,8 @@ func (s *Sim) compact(n, cause int) {
 
 func (s *Sim) local(n int) Local {
 	r := &s.hosts[n].raft
-	return Local{Leader: r.Role == raft.Leader, Owner: r.Machine.Seats[s.r.Resource]}
+	lead := r.Role == raft.Leader
+	return Local{Leader: lead, Known: lead || r.Leader != 0, Owner: r.Machine.Seats[s.r.Resource], Saved: r.Machine.Done}
 }
 
 func (s *Sim) send(m raft.Message, cause int) {
@@ -566,7 +706,11 @@ func (s *Sim) reply(n int, request string, attempt int, out raft.Outcome, hint, 
 		s.record(Event{Kind: "reply-lost", Cause: seq, Client: e.Client, Request: e.Request, Attempt: e.Attempt, Note: "lost before the client saw it"})
 		return
 	}
-	s.push(clientDelay, item{kind: "answer", node: n, request: request, n: attempt, out: &out, hint: hint, cause: seq})
+	delay := clientDelay
+	if h := &s.hosts[n]; s.now < h.slowTo {
+		delay += h.slowBy
+	}
+	s.push(delay, item{kind: "answer", node: n, request: request, n: attempt, out: &out, hint: hint, cause: seq})
 }
 
 // stores reports whether a node's disk holds an entry, in its log or folded into
@@ -613,6 +757,10 @@ func (s *Sim) observe(c *call, attempt int, seq int, out raft.Outcome) {
 
 func (s *Sim) handle(it item) {
 	c := s.calls[it.request]
+	if it.lost {
+		s.vanish(it)
+		return
+	}
 	next := func() int { return c.target%s.r.Nodes + 1 }
 	switch it.kind {
 	case "action":
@@ -624,7 +772,7 @@ func (s *Sim) handle(it item) {
 	case "flush":
 		if h := &s.hosts[it.node]; h.up && h.inc == it.inc {
 			s.flush(it.node, it.cause)
-			s.drain(it.node)
+			s.work = append(s.work, it.node)
 		}
 	case "apply":
 		if h := &s.hosts[it.node]; h.up && h.inc == it.inc {
@@ -774,6 +922,12 @@ func (s *Sim) act(a Action) {
 		}
 		seq := s.record(Event{Kind: "input", Action: a.ID, Note: "restart"})
 		s.boot(a.Node, seq)
+	case "reboot":
+		seq := s.record(Event{Kind: "input", Action: a.ID, Note: "reboot"})
+		if h.up {
+			s.crash(a.Node, seq, "power lost for a moment")
+		}
+		s.boot(a.Node, seq)
 	case "campaign":
 		if !h.up {
 			skip("the node is down")
@@ -791,6 +945,16 @@ func (s *Sim) act(a Action) {
 	case "drop-replies":
 		h.quietTo = s.now + a.Duration
 		s.record(Event{Kind: "drop-replies", Action: a.ID, Node: a.Node, Index: h.quietTo})
+	case "slow-replies":
+		h.slowTo, h.slowBy = s.now+a.Duration, a.Extra
+		s.record(Event{Kind: "slow-replies", Action: a.ID, Node: a.Node, Index: h.slowTo, Note: fmt.Sprintf("%d extra ticks", a.Extra)})
+	case "fail-disk":
+		if !h.up {
+			skip("the node is down")
+			return
+		}
+		h.failing = true
+		s.record(Event{Kind: "disk-failing", Action: a.ID, Node: a.Node, Note: "its next write will fail"})
 	case "degrade":
 		s.faults = append(s.faults, fault{a, s.now + a.Duration})
 		s.record(Event{Kind: "degrade", Action: a.ID, Index: s.now + a.Duration, Note: fmt.Sprintf("loss %d‰, duplicate %d‰, up to %d extra ticks", a.Loss, a.Dup, a.Extra), Msg: &Msg{From: a.From, To: a.To}})

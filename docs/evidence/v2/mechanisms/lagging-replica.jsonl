@@ -1,0 +1,8 @@
+{"type":"envelope","schema":"ackfork.history/v1","experiment":"lab","contract":{"id":"one-shot-claim/v1","resource":"show-01/A17","initial":"free","capacity":1},"provenance":{"kind":"lab","source":"ackfork-engine/1"},"ordering":{"source":"single-monotonic-recorder"},"window":{"complete":true,"closedWorld":true}}
+{"type":"invoke","id":"e59","ord":59,"client":"asha","op":"reserve","resource":"show-01/A17","buyer":"asha","request":"req-asha","attempt":"claim-asha#1"}
+{"type":"observe","id":"e77","ord":77,"request":"req-asha","attempt":"claim-asha#1","result":"confirmed","owner":"asha","receipt":"A17-67A1C3"}
+{"type":"invoke","id":"e93","ord":93,"client":"mira","op":"read","resource":"show-01/A17","request":"look-1","attempt":"look-1#1"}
+{"type":"observe","id":"e109","ord":109,"request":"look-1","attempt":"look-1#1","result":"owned","owner":"asha"}
+{"type":"invoke","id":"e273","ord":273,"client":"kabir","op":"reserve","resource":"show-01/A17","buyer":"kabir","request":"req-kabir","attempt":"claim-kabir#1"}
+{"type":"observe","id":"e298","ord":298,"request":"req-kabir","attempt":"claim-kabir#1","result":"confirmed","owner":"kabir","receipt":"A17-3285DD"}
+{"type":"end","count":6}

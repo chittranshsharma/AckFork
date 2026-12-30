@@ -1,0 +1,225 @@
+{
+  "auditOfTheRecordingAlone": {
+    "schema": "ackfork.audit/v1",
+    "status": "violation",
+    "experiment": "lab",
+    "resource": "show-01/A17",
+    "contract": "violated",
+    "completion": "resolved",
+    "evidence": "complete",
+    "findings": [
+      {
+        "rule": "double-confirmation",
+        "breaks": true,
+        "records": [
+          "e78",
+          "e199"
+        ],
+        "requests": [
+          "req-asha",
+          "req-kabir"
+        ],
+        "text": "asha and kabir both hold a receipt for one seat that is never released.",
+        "assumes": "The contract allows no release, transfer or expiry, and both records are genuine client observations."
+      }
+    ],
+    "gaps": [],
+    "unresolved": [],
+    "attempts": [
+      {
+        "id": "claim-asha#1",
+        "request": "req-asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "invoked": "e62",
+        "observed": [
+          "e78"
+        ],
+        "results": [
+          "confirmed"
+        ]
+      },
+      {
+        "id": "claim-kabir#1",
+        "request": "req-kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "invoked": "e172",
+        "observed": [
+          "e175"
+        ],
+        "results": [
+          "retry"
+        ]
+      },
+      {
+        "id": "claim-kabir#2",
+        "request": "req-kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "invoked": "e178",
+        "observed": [
+          "e199"
+        ],
+        "results": [
+          "confirmed"
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "id": "req-asha",
+        "kind": "reserve",
+        "request": "req-asha",
+        "buyer": "asha",
+        "result": "confirmed",
+        "owner": "asha",
+        "receipt": "A17-67A1C3",
+        "attempts": [
+          "claim-asha#1"
+        ],
+        "call": 62,
+        "return": 78
+      },
+      {
+        "id": "req-kabir",
+        "kind": "reserve",
+        "request": "req-kabir",
+        "buyer": "kabir",
+        "result": "confirmed",
+        "owner": "kabir",
+        "receipt": "A17-3285DD",
+        "attempts": [
+          "claim-kabir#1",
+          "claim-kabir#2"
+        ],
+        "call": 172,
+        "return": 199
+      }
+    ],
+    "checker": {
+      "engines": [
+        "direct contradiction"
+      ],
+      "operations": 2
+    }
+  },
+  "correctVersion": "no problem found",
+  "finding": {
+    "rule": "double-confirmation",
+    "breaks": true,
+    "records": [
+      "e78",
+      "e199"
+    ],
+    "requests": [
+      "req-asha",
+      "req-kabir"
+    ],
+    "text": "asha and kabir both hold a receipt for one seat that is never released.",
+    "assumes": "The contract allows no release, transfer or expiry, and both records are genuine client observations."
+  },
+  "mechanism": {
+    "policy": "lost-write",
+    "cause": "A failed disk write is ignored and the entry acknowledged.",
+    "trigger": "The disk of a needed follower fails, and the follower restarts.",
+    "fix": "A node that cannot write stops before it answers anyone.",
+    "family": "disk-failure",
+    "scenario": "disk-failure",
+    "rule": "double-confirmation",
+    "without": [
+      "disk-b"
+    ]
+  },
+  "problem": "contract violated [double-confirmation]: asha and kabir both hold a receipt for one seat that is never released.",
+  "recipe": {
+    "schema": "ackfork.recipe/v2",
+    "name": "disk-failure",
+    "note": "B's disk refuses the write that a majority depended on. Then A goes away.",
+    "seed": 3,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "stop-c",
+        "at": 150,
+        "kind": "crash",
+        "node": 3
+      },
+      {
+        "id": "disk-b",
+        "at": 180,
+        "kind": "fail-disk",
+        "node": 2
+      },
+      {
+        "id": "claim-asha",
+        "at": 200,
+        "kind": "request",
+        "node": 1,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "stop-a",
+        "at": 420,
+        "kind": "crash",
+        "node": 1
+      },
+      {
+        "id": "reboot-b",
+        "at": 450,
+        "kind": "reboot",
+        "node": 2
+      },
+      {
+        "id": "start-c",
+        "at": 460,
+        "kind": "restart",
+        "node": 3
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1000,
+        "kind": "request",
+        "node": 2,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      },
+      {
+        "id": "start-a",
+        "at": 1300,
+        "kind": "restart",
+        "node": 1
+      }
+    ],
+    "expect": {
+      "deadline": 1950,
+      "resolve": [
+        "req-asha",
+        "req-kabir"
+      ],
+      "confirmed": 1
+    }
+  }
+}

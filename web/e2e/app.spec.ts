@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { generateKeyPairSync, type KeyObject } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -10,6 +11,7 @@ import type { Case, Recipe, Trace } from '../src/types.ts'
 const local = 'http://127.0.0.1:7118/'
 const site = 'http://127.0.0.1:7119/'
 const tmp = mkdtempSync(join(tmpdir(), 'ackfork-e2e-'))
+process.on('exit', () => rmSync(tmp, { recursive: true, force: true }))
 
 // Any console error or uncaught exception fails the test that caused it.
 const problems: string[] = []
@@ -31,7 +33,7 @@ const saved = async (page: Page, button: string) => {
   await d.saveAs(path)
   return path
 }
-const open = (page: Page, path: string) => page.getByLabel('Open a case, run, recipe or history').setInputFiles(path)
+const open = (page: Page, path: string) => page.getByLabel('Open a case, run, recipe, history or evidence').setInputFiles(path)
 const story = (page: Page) => page.getByRole('region', { name: /^Seat A17/ })
 
 for (const [name, base] of [['local server', local], ['static site', site]] as const) {
@@ -92,11 +94,13 @@ for (const [name, base] of [['local server', local], ['static site', site]] as c
       await page.getByRole('tab', { name: 'Change' }).click()
       await page.getByRole('button', { name: 'Heal', exact: true }).click()
       await page.getByRole('button', { name: 'Remove: Heal network' }).last().click()
+      await expect(page.locator(':focus')).toHaveAttribute('aria-label', /^Remove: /) // the keyboard goes on from here
       await page.getByRole('button', { name: 'Run Branch' }).click()
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Seat A17 went to Asha. Everyone got a true answer.')
-      await expect(page.getByText(/^Branch from tick 300/)).toBeVisible()
+      await expect(page.getByText(/^Branch after tick 300/)).toBeVisible()
       const child: Trace = JSON.parse(readFileSync(await saved(page, 'Save Run'), 'utf8'))
       expect(child.recipe.parent).toEqual({ digest: parent.digest, at: 300 })
+      expect(child.recipe.schema).toBe('ackfork.recipe/v1')
       const n = parent.events.filter((e) => e.at <= 300).length
       expect(child.events.slice(0, n)).toEqual(parent.events.slice(0, n))
       // The branch travels inside its link.
@@ -107,6 +111,79 @@ for (const [name, base] of [['local server', local], ['static site', site]] as c
       await expect(page.getByText('Recorded example · early confirmation enabled')).toBeVisible()
       const again: Trace = JSON.parse(readFileSync(await saved(page, 'Save Run'), 'utf8'))
       expect(again.digest).toBe(parent.digest)
+    })
+
+    test('two futures from neighboring events of one tick', async ({ page }) => {
+      await ready(page, base)
+      await open(page, '../lab/testdata/same-tick.recipe.json')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Seat A17 went to Asha. Everyone got a true answer.')
+      const parent: Trace = JSON.parse(readFileSync(await saved(page, 'Save Run'), 'utf8'))
+      const proposed = parent.events.find((e) => e.kind === 'propose' && e.request === 'req-asha')!
+      const first = parent.events.find((e) => e.seq > proposed.seq && e.kind === 'send' && e.msg!.entries === 1)!
+      const second = parent.events[first.seq]!
+      expect([second.at, second.kind]).toEqual([first.at, 'send'])
+
+      // Stop the leader between its two sends, then after both. Only the event tells these points apart.
+      const panel = page.getByRole('tabpanel')
+      const arrived: number[] = []
+      for (const e of [first, second]) {
+        await page.getByRole('tab', { name: 'Change' }).click()
+        await page.getByLabel('Time in ticks').fill(String(first.at - 1))
+        await page.locator('main').focus()
+        const now = async () => Number(/event (\d+) of/.exec((await page.getByLabel('Time in ticks').getAttribute('aria-valuetext'))!)![1])
+        for (let i = await now(); i < e.seq; i++) await page.keyboard.press('ArrowRight')
+        await expect(panel.getByRole('heading', { name: `Event ${e.seq}, Tick ${e.at}` })).toBeVisible()
+        await page.getByRole('radio', { name: 'Right Here' }).click()
+        await page.getByRole('button', { name: 'Stop A', exact: true }).click()
+        await page.getByRole('button', { name: 'Run Branch' }).click()
+        await expect(panel.getByRole('heading', { name: `Branched after event ${e.seq}, tick ${e.at}` })).toBeVisible()
+        await expect(panel).toContainText(`The first ${e.seq} events are identical.`)
+        const child: Trace = JSON.parse(readFileSync(await saved(page, 'Save Run'), 'utf8'))
+        expect(child.events.slice(0, e.seq)).toEqual(parent.events.slice(0, e.seq))
+        arrived.push(child.events.filter((x) => x.seq > e.seq && x.kind === 'deliver' && x.msg!.from === 1 && x.msg!.entries === 1).length)
+        if (e === first) await page.getByRole('button', { name: 'Back to Parent' }).click()
+      }
+      expect(arrived).toEqual([1, 2])
+      await expect(panel).toContainText('Continued from a checkpoint in memory.')
+
+      // The two branches against each other.
+      await panel.getByLabel('Compare with').selectOption({ index: 1 })
+      await expect(panel).toContainText(`The first ${first.seq} events are identical.`)
+      await panel.getByRole('button', { name: /^Open Branch after event/ }).click()
+      await expect(panel.getByRole('heading', { name: `Branched after event ${first.seq}, tick ${first.at}` })).toBeVisible()
+      await page.getByRole('button', { name: 'Back to Parent' }).click()
+      const again: Trace = JSON.parse(readFileSync(await saved(page, 'Save Run'), 'utf8'))
+      expect(again).toEqual(parent)
+    })
+
+    test('holds one packet, and says so where a step cannot be split', async ({ page }) => {
+      await ready(page, base)
+      await page.keyboard.press('1')
+      await page.getByRole('tab', { name: 'Change' }).click()
+      const panel = page.getByRole('tabpanel')
+      await expect(panel.getByRole('heading', { name: 'Under Way Right Now' })).toBeVisible()
+      await panel.locator('summary').click()
+      const item = panel.getByRole('combobox').first()
+      const label = (await item.getAttribute('aria-label'))!
+      await item.selectOption('hold')
+      await panel.getByLabel(`New tick for ${label}`).first().fill('420')
+      await panel.getByLabel(`New tick for ${label}`).first().press('Tab')
+      await page.getByRole('button', { name: 'Run Branch' }).click()
+      await expect(panel).toContainText(/Changed by Hand.*held until 420/)
+      // The branch travels inside its link and runs again from nothing.
+      await expect.poll(() => page.url()).toContain('recipe=')
+      const child: Trace = JSON.parse(readFileSync(await saved(page, 'Save Run'), 'utf8'))
+      await page.reload()
+      await expect(page.getByText(/^Branch after event/)).toBeVisible()
+      expect((JSON.parse(readFileSync(await saved(page, 'Save Run'), 'utf8')) as Trace).digest).toBe(child.digest)
+
+      await ready(page, base + '#view=explore')
+      await page.keyboard.press('Home')
+      await page.getByRole('tab', { name: 'Change' }).click()
+      await expect(panel).toContainText('All nodes start together.')
+      await expect(page.getByRole('button', { name: 'Run Branch' })).toHaveCount(0)
+      await panel.getByRole('button', { name: /^After Event/ }).click()
+      await expect(page.getByRole('button', { name: 'Run Branch' })).toBeVisible()
     })
 
     test('compares, minimizes a generated failure, saves and reopens the case', async ({ page }) => {
@@ -123,7 +200,7 @@ for (const [name, base] of [['local server', local], ['static site', site]] as c
       await expect.poll(() => page.url()).toContain('seed=5')
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fixed on This Case')
       await page.getByRole('tabpanel').getByRole('button', { name: 'Minimize' }).click()
-      await expect(page.getByRole('tabpanel')).toContainText(/\d+ Inputs to \d+/)
+      await expect(page.getByRole('tabpanel')).toContainText(/\d+ Inputs(, None Can Go Alone| to \d+)/)
       await page.getByRole('radio', { name: 'Reduced Case' }).click()
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fixed on This Case')
 
@@ -133,7 +210,7 @@ for (const [name, base] of [['local server', local], ['static site', site]] as c
       expect(c.reduction!.reduced.actions.length).toBeLessThan(c.reduction!.original.actions.length)
       expect(c.reducedReview!.separate).toBe(base === local)
       await open(page, path)
-      await expect(page.getByText(/Case verified.*4 runs replayed event for event/)).toBeVisible()
+      await expect(page.getByText(/4 runs gave the same events, one by one/)).toBeVisible()
 
       const zip = await saved(page, 'Export Go Test').catch(async () => { await page.getByRole('tab', { name: 'Export' }).click(); return saved(page, 'Export Go Test') })
       expect(readFileSync(zip).includes('func TestRegression')).toBe(true)
@@ -159,12 +236,140 @@ for (const [name, base] of [['local server', local], ['static site', site]] as c
       expect(c.review).toBeUndefined()
     })
 
+    // The candidate loses a sale on the full case. A reduction that only watches the baseline drops the evidence.
+    test('a reduced pass never hides a full failure', async ({ page }) => {
+      await ready(page, base + '#view=compare&profile=disk-failure&seed=56&policy=early&candidate=lost-write')
+      const title = page.getByRole('heading', { level: 1 })
+      await expect(title).not.toHaveText('Fixed on This Case') // the recorded example, shown first
+      const verdict = await title.textContent()
+      const panel = page.getByRole('tabpanel')
+      await expect(panel.getByRole('button', { name: 'Minimize' })).toBeDisabled()
+      await expect(panel).toContainText('It needs a verified fix, and this comparison is not one.')
+      await panel.getByLabel('Method').selectOption('baseline-only')
+      await panel.getByRole('button', { name: 'Minimize' }).click()
+      await expect(panel).toContainText(/\d+ Inputs(, None Can Go Alone| to \d+)/)
+      const both = page.getByRole('region', { name: verdict! })
+      const check = async () => {
+        await expect(title).toHaveText(verdict!)
+        await expect(both).toContainText('Not a fix.')
+        await expect(both.getByRole('definition').nth(0)).toContainText(verdict!)
+        await expect(both.getByRole('definition').nth(1)).toContainText('Fixed on This Case')
+      }
+      await check()
+      await panel.getByRole('radio', { name: 'Reduced Case' }).click()
+      await check()
+      await page.getByRole('tab', { name: 'Export' }).click()
+      await expect(panel.getByRole('button', { name: 'Export Go Test' })).toBeDisabled()
+      const path = await saved(page, 'Case File')
+      const c: Case = JSON.parse(readFileSync(path, 'utf8'))
+      expect([c.reduction!.strategy, c.review!.decision === 'fixed-on-this-case', c.reducedReview!.decision]).toEqual(['baseline-only', false, 'fixed-on-this-case'])
+      await page.getByRole('combobox', { name: 'Candidate' }).selectOption('safe')
+      await expect(title).toHaveText('Fixed on This Case')
+      await open(page, path)
+      await expect(page.getByText('Its records were judged again')).toBeVisible()
+      await check()
+    })
+
+    test('shows a real service without inventing what it cannot see', async ({ page }) => {
+      await ready(page, base + '#view=audit')
+      await page.getByRole('button', { name: 'Real Service' }).click()
+      await expect(page.getByRole('heading', { name: 'Held on This Schedule' })).toBeVisible()
+      const cells = (row: number) => page.getByRole('region', { name: 'Outcomes table' }).getByRole('row').nth(row).getByRole('cell').allTextContents()
+      expect(await cells(1)).toEqual(['30', '0', '30', '0', '0'])
+      expect(await cells(2)).toEqual(['30', '30', '0', '0', '0'])
+      expect(await cells(3)).toEqual(['30', '1', '29', '0', '0'])
+      for (const t of ['Internal invariants', 'Exact replay', 'Checkpoints and time travel']) await expect(page.getByText(t)).toBeVisible()
+      await expect(page.getByText('covers the runs below and no other schedule')).toBeVisible()
+      await expect(page.getByText(/Asha and Kabir|Kabir and Asha/).first()).toBeVisible()
+      await expect(page.locator('.answer.unsupported')).toHaveCount(2)
+      await page.getByRole('combobox', { name: 'Run' }).selectOption({ label: 'v2 run 1: kept the contract' })
+      await expect(page.getByText('Every request was answered and the answers agree.')).toBeVisible()
+      await expect(page.locator('.answer.unsupported')).toHaveCount(0)
+
+      const path = join(tmp, 'evidence.json')
+      const text = readFileSync('../docs/evidence/v2/external-last-seat.json', 'utf8')
+      writeFileSync(path, text.replace('held-on-this-schedule', 'candidate-broke'))
+      await open(page, path)
+      await expect(page.getByRole('alert')).toContainText('does not follow')
+      await expect(page.getByRole('heading', { name: 'Held on This Schedule' })).toHaveCount(0) // the answer of the file before it
+      await page.getByRole('button', { name: 'Two Winners' }).click()
+      await expect(page.getByRole('heading', { name: 'This Recording Breaks the Contract' })).toBeVisible()
+      await expect(page.getByText('Exact replay')).toHaveCount(0)
+    })
+
+    test('keeps what is proven apart from what is claimed', async ({ page }) => {
+      const at = (f: string) => join(tmp, `${base === local ? 'l' : 's'}-${f}`)
+      const go = (...args: string[]) => execFileSync('go', ['run', './cmd/ackfork', ...args], { cwd: '..', encoding: 'utf8' })
+      const mine = generateKeyPairSync('ed25519') // lives as long as this test
+      writeFileSync(at('key.pem'), mine.privateKey.export({ type: 'pkcs8', format: 'pem' }))
+      go('review', 'last-seat', '-reduce', '-case', at('c.json'))
+      go('seal', at('c.json'), '-sign', at('key.pem'), '-out', at('sealed.json'))
+      await ready(page, base)
+      const row = (name: string) => page.getByRole('region', { name: 'What Was Checked in This File' }).locator('dl > div').filter({ has: page.getByText(name, { exact: true }) })
+      await open(page, at('c.json'))
+      await expect(row('Records')).toContainText('Not sealed')
+      await expect(row('Publisher')).toContainText('Not signed')
+      await open(page, at('sealed.json'))
+      await expect(row('Records')).toContainText('Intact')
+      await expect(row('Replay')).toContainText('Agrees')
+      await expect(row('Reduction log')).toContainText('none can go')
+      await expect(row('Binaries')).toContainText('Not checked')
+      await expect(row('Publisher')).toContainText('Unknown signer')
+      const check = async (key: KeyObject, want: string) => {
+        if (!(await page.getByLabel('Public key you trust').isVisible())) await page.getByText('Manifest and signature').click()
+        await page.getByLabel('Public key you trust').fill(key.export({ type: 'spki', format: 'pem' }) as string)
+        await page.getByRole('button', { name: 'Check Signature' }).click()
+        await expect(row('Publisher')).toContainText(want)
+      }
+      await check(generateKeyPairSync('ed25519').publicKey, 'Another signer')
+      await check(mine.publicKey, 'Signed by your key')
+      await expect(row('Binaries')).toContainText('Not checked') // a signature says nothing about the binaries
+      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
+
+      const s = JSON.parse(readFileSync(at('sealed.json'), 'utf8'))
+      s.subject.review.recipe.seed++
+      writeFileSync(at('bad.json'), JSON.stringify(s))
+      await open(page, at('bad.json'))
+      await expect(page.getByRole('alert')).toContainText('does not match its own records')
+      // Something else runs, so the file no longer describes what is on screen.
+      await page.getByRole('button', { name: 'Run Again' }).click()
+      await expect(page.getByRole('region', { name: 'What Was Checked in This File' })).toHaveCount(0)
+    })
+
+    test('stops a long review, keeps what was shown and works again', async ({ page }) => {
+      await ready(page, base + '#view=compare&profile=mixed&seed=5&policy=early&candidate=safe')
+      if (base === local) await page.route('**/api/review', async (r) => { await new Promise((d) => setTimeout(d, 3000)); await r.continue().catch(() => {}) }, { times: 1 })
+      const panel = page.getByRole('tabpanel')
+      await panel.getByLabel('Method').selectOption('paired')
+      await panel.getByRole('button', { name: 'Minimize' }).focus()
+      await page.keyboard.press('Enter')
+      await page.getByRole('button', { name: 'Stop', exact: true }).click()
+      await expect(page.getByRole('alert')).toContainText('Stopped. What is on screen is from before.')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fixed on This Case')
+      await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Dismiss' }).click()
+      await expect(page.locator('main')).toBeFocused()
+      await panel.getByRole('button', { name: 'Minimize' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(panel).toContainText(/\d+ Inputs(, None Can Go Alone| to \d+)/)
+      await expect(panel.getByRole('button', { name: 'Minimize Again' })).toBeFocused()
+    })
+
     test('explains files and links it cannot use', async ({ page }) => {
       await ready(page, base)
       const junk = join(tmp, 'junk.json')
       writeFileSync(junk, '{"schema":"other/v1"}')
       await open(page, junk)
-      await expect(page.getByRole('alert')).toHaveText(/not an AckFork case/)
+      await expect(page.getByRole('alert')).toHaveText(/junk.json: This is not an AckFork case/)
+      // An older answer must not stand below the error.
+      await page.getByRole('button', { name: 'Audit', exact: true }).click()
+      await page.getByRole('button', { name: 'One Winner' }).click()
+      const answer = page.getByRole('heading', { name: 'This Recording Keeps the Contract' })
+      await expect(answer).toBeVisible()
+      await open(page, junk)
+      await expect(page.getByRole('alert')).toContainText('junk.json')
+      await expect(answer).toHaveCount(0)
+      await page.getByRole('button', { name: 'Explore', exact: true }).click()
       writeFileSync(junk, '{"schema":"ackfork.recipe/v1","name":"x","run":"calc.exe"}')
       await open(page, junk)
       await expect(page.getByRole('alert')).toContainText('unknown field "run"')
@@ -176,6 +381,49 @@ for (const [name, base] of [['local server', local], ['static site', site]] as c
     })
   })
 }
+
+test('says what is missing when the example or the engine does not load', async ({ page }) => {
+  await page.route('**/last-seat.case.json', (r) => r.fulfill({ status: 404 }))
+  await page.goto(local)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Seat A17 was confirmed twice.') // run live instead
+  await expect(page.getByText(/Ran on this computer/)).toBeVisible()
+  await page.unroute('**/last-seat.case.json')
+  await page.route('**/ackfork.wasm', (r) => r.fulfill({ status: 404 }))
+  await page.goto(site)
+  await expect(page.getByRole('alert')).toContainText('The browser engine did not start')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Seat A17 was confirmed twice.')
+  await expect(page.getByLabel('Scenario')).toBeDisabled()
+  problems.splice(0) // the two missing files, logged by the browser itself
+})
+
+test('200% zoom and long names never scroll the page sideways', async ({ page }) => {
+  const r: Recipe = JSON.parse(execFileSync('go', ['run', './cmd/ackfork', 'generate', 'normal', '1'], { cwd: '..', encoding: 'utf8' }))
+  const long = 'customer-' + 'x'.repeat(50)
+  const old = r.actions.find((a) => a.op === 'reserve')!.client!
+  const path = join(tmp, 'long-names.recipe.json')
+  writeFileSync(path, JSON.stringify(r).replaceAll(`"${old}"`, `"${long}"`))
+  await page.setViewportSize({ width: 683, height: 384 }) // what 200% leaves of 1366 by 768
+  await ready(page, local)
+  await open(page, path)
+  await expect(page.getByText(/Ran on this computer/)).toBeVisible()
+  expect(problems).toEqual([])
+  for (const v of ['Explore', 'Compare', 'Audit']) {
+    await page.getByRole('button', { name: v, exact: true }).click()
+    if (v === 'Audit') await page.getByRole('button', { name: 'Real Service' }).click()
+    if (v === 'Audit') await expect(page.getByRole('region', { name: 'Outcomes table' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), v).toBeLessThanOrEqual(0)
+  }
+})
+
+test('reduced motion keeps playback and drops transitions', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await ready(page, local)
+  const slow = await page.locator('button').evaluateAll((els) => els.filter((e) => parseFloat(getComputedStyle(e).transitionDuration) > 0.001).length)
+  expect(slow).toBe(0)
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Space')
+  await expect.poll(async () => Number(await page.getByLabel('Time in ticks').inputValue())).toBeGreaterThan(20)
+})
 
 test('static site never calls a server API', async ({ page }) => {
   const seen: string[] = []
@@ -233,10 +481,17 @@ for (const scheme of ['light', 'dark'] as const) {
     for (const t of ['Events', 'Change', 'Checks']) { await page.getByRole('tab', { name: t }).click(); await scan(t) }
     await page.getByRole('button', { name: 'Compare', exact: true }).click()
     await scan('compare')
+    await page.getByRole('tabpanel').getByRole('button', { name: 'Minimize' }).click()
+    await expect(page.getByRole('tabpanel')).toContainText(/\d+ Inputs(, None Can Go Alone| to \d+)/)
+    await scan('minimized')
     await page.getByRole('button', { name: 'Audit', exact: true }).click()
     await page.getByRole('button', { name: 'Cut Short' }).click()
     await expect(page.getByRole('heading', { name: 'Not Enough Evidence' })).toBeVisible()
     await scan('audit')
+    await page.getByRole('button', { name: 'Real Service' }).click()
+    await expect(page.getByRole('heading', { name: 'Held on This Schedule' })).toBeVisible()
+    await page.getByText('Files behind each version').click()
+    await scan('real service')
   })
 }
 
@@ -353,4 +608,21 @@ test('a verdict that blocks shows its cause in the table', async ({ page }) => {
   await ready(page, local + '#view=compare&scenario=stale-read&policy=stale&candidate=early')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('A Different Failure')
   await expect(page.getByRole('row', { name: /Unsupported answers/ })).toContainText(/Sent.*Sent/)
+})
+
+test('phone toolbar copies the selected event even before the address bar updates', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-write', 'clipboard-read'], { origin: local })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await ready(page, local)
+  const copy = page.getByRole('button', { name: 'Copy Link' })
+  await expect(copy).toBeVisible()
+  expect(await page.locator('.origin').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  expect((await copy.boundingBox())!.width).toBeGreaterThanOrEqual(44)
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowRight')
+  await copy.click()
+  await expect(page.getByText('Link copied.')).toBeVisible()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(new URLSearchParams(new URL(copied).hash.slice(1)).get('event')).toBe('2')
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 360)
 })

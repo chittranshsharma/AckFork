@@ -3,14 +3,22 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/x509"
 	"encoding/binary"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"os/signal"
+	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,6 +27,8 @@ import (
 
 	"ackfork/api"
 	"ackfork/bench"
+	"ackfork/evidence"
+	"ackfork/external"
 	"ackfork/history"
 	"ackfork/lab"
 	"ackfork/review"
@@ -49,7 +59,13 @@ const usage = `ackfork <command>
   review <scenario|recipe.json> compare two builds   -baseline early -candidate safe
                                 -reduce -case case.json -export NAME -check-export
                                 -in-process compares policies without separate builds
-  verify <case.json>            recompute a case     -replay
+  external <experiment.json>    compare two versions of a real service
+                                -targets FILE -baseline ID -candidate ID -repeat 30
+                                -out evidence.json -export NAME
+  verify <file.json>            recompute a case, a sealed case or the evidence of external runs
+                                -replay -rebuild -trust publisher.pem -targets FILE
+  seal <file.json>              bind a result to its source, tools and builds
+                                -out sealed.json -export NAME -sign private.pem
   report <case.json>            write a portable page -out report.html
   sweep                         run seeded schedules -from 1 -seeds 150 -policies safe,early -out FILE
   explore <scenario>            lose every subset of a few messages  -policy safe -start 230 -depth 10
@@ -60,29 +76,31 @@ Every command prints JSON with -json. Exit codes: 0 ok, 1 violation, missed
 deadline or no fix, 2 inconclusive, 3 bad input, 4 tool error.
 `
 
-func main() {
-	if len(os.Args) < 2 {
+func main() { os.Exit(dispatch(os.Args[1:])) }
+
+// dispatch runs one command and returns its exit code. Results go to standard
+// output, everything about a failure goes to standard error.
+func dispatch(args []string) int {
+	if len(args) == 0 || commands[args[0]] == nil {
 		fmt.Fprint(os.Stderr, usage)
-		os.Exit(exitInput)
+		if len(args) > 0 && !strings.Contains(args[0], "help") && args[0] != "-h" {
+			fmt.Fprintf(os.Stderr, "\nackfork: there is no command %q\n", args[0])
+		}
+		return exitInput
 	}
-	cmd := commands[os.Args[1]]
-	if cmd == nil {
-		fmt.Fprint(os.Stderr, usage)
-		os.Exit(exitInput)
-	}
-	c := &cli{FlagSet: flag.NewFlagSet("ackfork "+os.Args[1], flag.ContinueOnError)}
+	c := &cli{FlagSet: flag.NewFlagSet("ackfork "+args[0], flag.ContinueOnError)}
 	c.asJSON = c.Bool("json", false, "print JSON")
-	code, err := cmd(c, os.Args[2:])
+	code, err := commands[args[0]](c, args[1:])
 	if errors.Is(err, flag.ErrHelp) {
-		os.Exit(exitOK)
+		return exitOK
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "ackfork:", err)
-		if code == 0 {
+		if code == exitOK {
 			code = exitTool
 		}
 	}
-	os.Exit(code)
+	return code
 }
 
 type cli struct {
@@ -124,7 +142,7 @@ var commands map[string]func(*cli, []string) (int, error)
 func init() {
 	commands = map[string]func(*cli, []string) (int, error){
 		"serve": serve, "audit": audit, "run": run, "generate": generate, "build": build, "register": register,
-		"review": reviewCmd, "verify": verify, "report": report, "sweep": sweep, "explore": explore, "bench": benchCmd, "scenarios": scenarios,
+		"review": reviewCmd, "external": externalCmd, "verify": verify, "seal": seal, "report": report, "sweep": sweep, "explore": explore, "bench": benchCmd, "scenarios": scenarios,
 	}
 }
 
@@ -165,12 +183,29 @@ func plain(b []byte) []byte {
 	return []byte(string(utf16.Decode(units)))
 }
 
+// writeJSON leaves either the whole new file or whatever was there before.
 func writeJSON(name string, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(name, append(b, '\n'), 0o644)
+	return writeFile(name, append(b, '\n'))
+}
+
+func writeFile(name string, b []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(name), ".ackfork-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name()) // fails once the file has its real name
+	_, err = f.Write(b)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	if err := os.Chmod(f.Name(), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), name)
 }
 
 func recipe(name string) (lab.Recipe, error) {
@@ -193,6 +228,9 @@ func audit(c *cli, args []string) (int, error) {
 	if err != nil {
 		return exitInput, err
 	}
+	if schemaOf(b) != "" && !strings.HasPrefix(schemaOf(b), "ackfork.history/") {
+		return exitInput, fmt.Errorf("this file is %s and not a client history. Try: ackfork verify %s", schemaOf(b), c.args[0])
+	}
 	r := history.AuditBytes(b)
 	if *out != "" {
 		f, err := history.Parse(bytes.NewReader(b))
@@ -205,6 +243,15 @@ func audit(c *cli, args []string) (int, error) {
 	}
 	err = c.print(r, func() { printAudit(r) })
 	return auditExit(r), err
+}
+
+// schemaOf names what a file that is one JSON value says it is.
+func schemaOf(b []byte) string {
+	var head struct {
+		Schema string `json:"schema"`
+	}
+	_ = json.Unmarshal(b, &head) // a history has many lines and is no JSON value
+	return head.Schema
 }
 
 func auditExit(r history.Report) int {
@@ -244,7 +291,7 @@ func printAudit(r history.Report) {
 }
 
 func run(c *cli, args []string) (int, error) {
-	policy := c.String("policy", "safe", "safe, or a teaching fault: early, stale, silent, refuse")
+	policy := c.String("policy", "safe", "safe, or a teaching fault: "+strings.Join(teaching.Names[1:], ", "))
 	seed := c.Int64("seed", -1, "override the recipe's seed")
 	out := c.String("out", "", "write the trace")
 	store := c.String("store", "", "keep each node's log in real files under this directory")
@@ -313,14 +360,10 @@ func generate(c *cli, args []string) (int, error) {
 	}
 	seed, err := strconv.ParseInt(c.args[1], 10, 64)
 	if err != nil {
-		return exitInput, fmt.Errorf("seed: %w", err)
+		return exitInput, fmt.Errorf("the seed must be a whole number, not %q", c.args[1])
 	}
-	ok := false
-	for _, p := range lab.Profiles {
-		ok = ok || p == c.args[0]
-	}
-	if !ok {
-		return exitInput, fmt.Errorf("profiles are %s", strings.Join(lab.Profiles, ", "))
+	if !lab.Generates(c.args[0]) {
+		return exitInput, fmt.Errorf("profiles are %s", strings.Join(slices.Concat(lab.Profiles, lab.Families), ", "))
 	}
 	r := lab.Generate(c.args[0], seed)
 	if err := r.Validate(); err != nil {
@@ -352,7 +395,7 @@ func build(c *cli, args []string) (int, error) {
 	}
 	return exitOK, c.print(g.List(), func() {
 		for _, b := range g.List() {
-			fmt.Printf("%-8s %-24s sha256 %s\n", b.ID, b.Label, b.SHA256[:16])
+			fmt.Printf("%-14s %-26s sha256 %s\n", b.ID, b.Label, b.SHA256[:16])
 		}
 	})
 }
@@ -365,7 +408,14 @@ func register(c *cli, args []string) (int, error) {
 	if err != nil {
 		return exitTool, err
 	}
-	return exitOK, g.Add(c.args[0], c.args[1])
+	if err := g.Add(c.args[0], c.args[1]); err != nil {
+		return exitInput, fmt.Errorf("%s is not an AckFork build: %w", c.args[1], err)
+	}
+	p, err := g.Get(c.args[0])
+	if err != nil {
+		return exitTool, err
+	}
+	return exitOK, c.print(p.Build(), func() { fmt.Printf("registered %s\n", c.args[0]) })
 }
 
 func reviewCmd(c *cli, args []string) (int, error) {
@@ -373,11 +423,12 @@ func reviewCmd(c *cli, args []string) (int, error) {
 	candidate := c.String("candidate", "safe", "build ID")
 	inProcess := c.Bool("in-process", false, "compare responders inside this process")
 	reduce := c.Bool("reduce", false, "shrink the case and compare again")
-	strategy := c.String("strategy", review.Paired, "paired, recovery-aware or baseline-only")
+	strategy := c.String("strategy", review.Strategies[0], strings.Join(review.Strategies, ", "))
 	budget := c.Int("budget", 600, "engine runs for the reduction")
 	caseFile := c.String("case", "", "write a data-only case file")
 	export := c.String("export", "", "write a Go regression test under this name")
 	check := c.Bool("check-export", false, "run the exported test in a clean copy of the module")
+	force := c.Bool("force", false, "with -export, replace another test of that name")
 	if err := c.parse(args, 1); err != nil {
 		return exitInput, err
 	}
@@ -422,6 +473,7 @@ func reviewCmd(c *cli, args []string) (int, error) {
 		Review    *review.Review    `json:"review"`
 		Reduction *review.Reduction `json:"reduction,omitempty"`
 		Reduced   *review.Review    `json:"reduced,omitempty"`
+		Signoff   review.Signoff    `json:"signoff"`
 		Export    *review.Exported  `json:"export,omitempty"`
 		Outcomes  []review.Outcome  `json:"outcomes,omitempty"`
 	}
@@ -433,6 +485,7 @@ func reviewCmd(c *cli, args []string) (int, error) {
 			x.Reduced = review.Compare(d.Reduced, b, n)
 		}
 	}
+	x.Signoff = review.SignOff(x.Review, x.Reduced)
 	if *caseFile != "" {
 		if err := writeJSON(*caseFile, review.NewCase(x.Review, x.Reduction, x.Reduced)); err != nil {
 			return exitTool, err
@@ -440,6 +493,9 @@ func reviewCmd(c *cli, args []string) (int, error) {
 	}
 	if *export != "" {
 		if x.Export, err = review.Export(*export, x.Review, x.Reduced); err != nil {
+			return exitInput, err
+		}
+		if err := clash(root, x.Export.Files, *force); err != nil {
 			return exitInput, err
 		}
 		if err := x.Export.Write(root); err != nil {
@@ -457,6 +513,8 @@ func reviewCmd(c *cli, args []string) (int, error) {
 		code = exitOK
 		if x.Reduced != nil && x.Reduced.Decision != review.Fixed {
 			code = exitViolation
+		} else if x.Reduction != nil && x.Reduction.Error != "" {
+			code = exitInconclusive // asked for a smaller case and did not get one
 		}
 	case review.Inconclusive, review.NotComparable:
 		code = exitInconclusive
@@ -482,6 +540,7 @@ func reviewCmd(c *cli, args []string) (int, error) {
 		if x.Reduced != nil {
 			fmt.Println()
 			printReview("reduced case", x.Reduced)
+			fmt.Printf("\nsign off   %v. %s\n", x.Signoff.OK, x.Signoff.Text)
 		}
 		if x.Export != nil {
 			fmt.Printf("\nexported   regress/cases/%s\n", x.Export.Slug)
@@ -497,6 +556,17 @@ func reviewCmd(c *cli, args []string) (int, error) {
 			fmt.Printf("  %-8s %-6s as expected: %-5v %s\n", o.Target, state, o.AsExpected, o.Assertion)
 		}
 	})
+}
+
+// clash refuses to write over an exported test that says something else.
+func clash(root string, files map[string]string, force bool) error {
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		old, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		if err == nil && !force && strings.ReplaceAll(string(old), "\r\n", "\n") != files[name] {
+			return fmt.Errorf("%s holds another test. Choose another name, or replace it with -force", path.Dir(name))
+		}
+	}
+	return nil
 }
 
 func printReview(name string, v *review.Review) {
@@ -526,35 +596,327 @@ func printReview(name string, v *review.Review) {
 }
 
 func verify(c *cli, args []string) (int, error) {
-	replay := c.Bool("replay", false, "run the recipes again on this engine")
+	replay := c.Bool("replay", false, "run the recipes and the reduction again on this engine")
+	rebuild := c.Bool("rebuild", false, "build the versions again from the source here and compare the binaries")
+	trust := c.String("trust", "", "PEM file with the Ed25519 public key that you trust")
+	targets := c.String("targets", "", "for outside services: run the experiment again with these programs")
+	repeat := c.Int("repeat", 5, "fresh runs per version, with -targets")
 	if err := c.parse(args, 1); err != nil {
 		return exitInput, err
+	}
+	b, err := read(c.args[0], evidence.MaxSealed)
+	if err != nil {
+		return exitInput, err
+	}
+	o := evidence.Options{Replay: *replay}
+	asked := []string{evidence.Integrity}
+	if *replay {
+		asked = append(asked, evidence.Replay, evidence.Reduction)
+	}
+	if *trust != "" {
+		text, err := read(*trust, 1<<16)
+		if err != nil {
+			return exitInput, err
+		}
+		if o.Trust, err = evidence.PublicKey(text); err != nil {
+			return exitInput, fmt.Errorf("%s: %w", *trust, err)
+		}
+		asked = append(asked, evidence.Publisher)
+	}
+	if *rebuild {
+		if o.Root, err = review.ModuleRoot(); err != nil {
+			return exitInput, err
+		}
+		asked = append(asked, evidence.Rebuild)
+	}
+	a := evidence.Check(b, o)
+	if a.Consistent && a.External == nil {
+		if recorded, err := review.DecodeCase(evidence.Subject(b)); err == nil && recorded.Full != nil {
+			var paths map[string]string
+			if root, err := review.ModuleRoot(); err == nil {
+				if g, err := review.OpenRegistry(root); err == nil {
+					paths = g.Paths
+				}
+			}
+			if level := registered(recorded, paths); level.Status != evidence.None {
+				a.Levels = append(a.Levels, level)
+				if level.Bad() {
+					asked = append(asked, level.Name)
+					a.Consistent = false
+					a.Status = "mismatch"
+					a.Discrepancies = append(a.Discrepancies, level.Text)
+				}
+			}
+		}
+	}
+	if *targets != "" {
+		e, err := external.Decode(evidence.Subject(b))
+		if err != nil {
+			return exitInput, fmt.Errorf("-targets needs intact evidence of outside services: %w", err)
+		}
+		programs, err := external.Programs(*targets)
+		if err != nil {
+			return exitInput, err
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		a.Levels = append(a.Levels, evidence.Again(ctx, e, programs, *repeat))
+		asked = append(asked, evidence.Rerun)
+	}
+	code := verifyExit(a, asked)
+	return code, c.print(a, func() {
+		printAssurance(a)
+		if _, err := history.Parse(bytes.NewReader(b)); err == nil {
+			fmt.Printf("\nIt is a client history. Try: ackfork audit %s\n", c.args[0])
+		}
+		if code == exitInconclusive {
+			for _, name := range asked {
+				if l := a.Level(name); name != evidence.Integrity && !l.Good() {
+					fmt.Printf("\nexit 2: -%s was asked for, and the answer is %s\n", map[string]string{evidence.Replay: "replay", evidence.Reduction: "replay", evidence.Rebuild: "rebuild", evidence.Publisher: "trust", evidence.Rerun: "targets"}[name], l.Status)
+				}
+			}
+		}
+	})
+}
+
+// verifyExit answers only what was asked. A level that was asked for and could
+// not be reached is never a success.
+func verifyExit(a evidence.Assurance, asked []string) int {
+	if a.Status == "invalid" || a.Status == "unsupported" {
+		return exitInput
+	}
+	code := exitOK
+	if a.External != nil {
+		code = externalExit(*a.External)
+	}
+	if !a.Consistent {
+		return exitViolation
+	}
+	for _, name := range asked {
+		switch l := a.Level(name); {
+		case l.Bad(), l.Status == evidence.Unsigned:
+			return exitViolation
+		case l.Good(), l.Status == evidence.Unsealed:
+		case l.Status == evidence.None && (name == evidence.Reduction || a.Audit != ""): // nothing there to repeat
+		case name == evidence.Reduction && a.Level(evidence.Replay).Status == evidence.Agreed && l.Status == evidence.NotRun: // nothing was reduced
+		default:
+			code = max(code, exitInconclusive)
+		}
+	}
+	return code
+}
+
+func printAssurance(a evidence.Assurance) {
+	fmt.Printf("%-10s %s\n", "status", a.Status)
+	for _, p := range [][2]string{{"full", a.Decision}, {"reduced", a.Reduced}, {"audit", a.Audit}} {
+		if p[1] != "" {
+			fmt.Printf("%-10s %s\n", p[0], p[1])
+		}
+	}
+	if a.Signoff != nil && a.Consistent {
+		fmt.Printf("%-10s %v. %s\n", "sign off", a.Signoff.OK, a.Signoff.Text)
+	} else if a.Signoff != nil {
+		fmt.Printf("%-10s withheld, because the records do not match\n", "sign off")
+	}
+	if v := a.External; v != nil {
+		fmt.Printf("%-10s %s\n", "result", v.Status)
+		for _, r := range v.Reasons {
+			fmt.Println("  " + r)
+		}
+	}
+	for _, d := range append(a.Discrepancies, a.Notes...) {
+		fmt.Println("  " + d)
+	}
+	fmt.Println("\nWhat was checked")
+	for _, l := range a.Levels {
+		fmt.Printf("%-10s %-17s %s\n", l.Name, l.Status, l.Text)
+	}
+	if m := a.Manifest; m != nil {
+		s := m.Stable
+		fmt.Printf("\nWhat the manifest says\nsource     %s, %s, %d files, %s\nbuilt with %s for %s\n", s.Source.Revision, s.Source.State, s.Source.Files, s.Source.Tree, s.Toolchain, s.Target)
+	}
+}
+
+func seal(c *cli, args []string) (int, error) {
+	out := c.String("out", "", "file to write")
+	export := c.String("export", "", "also bind the exported test NAME under regress/")
+	sign := c.String("sign", "", "PEM file with your Ed25519 private key")
+	if err := c.parse(args, 1); err != nil {
+		return exitInput, err
+	}
+	if *out == "" {
+		return exitInput, errors.New("name the file to write with -out")
 	}
 	b, err := read(c.args[0], review.MaxCase)
 	if err != nil {
 		return exitInput, err
 	}
-	v := review.VerifyCase(b, *replay)
-	code := exitViolation
-	switch v.Status {
-	case "verified":
-		code = exitOK
-	case "invalid", "unsupported":
-		code = exitInput
+	root, err := review.ModuleRoot()
+	if err != nil {
+		return exitInput, err
 	}
-	return code, c.print(v, func() {
-		fmt.Printf("%-10s %s\n", "status", v.Status)
-		for _, p := range [][2]string{{"full", v.Decision}, {"reduced", v.Reduced}, {"audit", v.Audit}} {
-			if p[1] != "" {
-				fmt.Printf("%-10s %s\n", p[0], p[1])
+	var key ed25519.PrivateKey
+	if *sign != "" {
+		text, err := read(*sign, 1<<16)
+		if err != nil {
+			return exitInput, err
+		}
+		if key, err = privateKey(text); err != nil {
+			return exitInput, fmt.Errorf("%s: %w", *sign, err)
+		}
+	}
+	s, err := evidence.Seal(b, root, *export, key)
+	if err != nil {
+		return exitInput, err
+	}
+	if err := writeJSON(*out, s); err != nil {
+		return exitTool, err
+	}
+	_, m, _, err := evidence.Open(must(json.Marshal(s)))
+	if err != nil {
+		return exitTool, err
+	}
+	return exitOK, c.print(m, func() {
+		fmt.Printf("sealed %s, %d parts, source %s (%s), %d signatures\n", *out, len(m.Stable.Members), m.Stable.Source.Revision, m.Stable.Source.State, len(s.Envelope.Signatures))
+	})
+}
+
+func privateKey(text []byte) (ed25519.PrivateKey, error) {
+	p, _ := pem.Decode(text)
+	if p == nil || p.Type != "PRIVATE KEY" {
+		return nil, errors.New("not a PKCS #8 private key in PEM form")
+	}
+	k, err := x509.ParsePKCS8PrivateKey(p.Bytes)
+	if err != nil {
+		return nil, errors.New("not a PKCS #8 private key in PEM form")
+	}
+	if k, ok := k.(ed25519.PrivateKey); ok {
+		return k, nil
+	}
+	return nil, errors.New("not an Ed25519 key")
+}
+
+func must(b []byte, err error) []byte {
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// externalCmd runs programs named in a file that the owner passes here. Nothing
+// else in AckFork can start them.
+func externalCmd(c *cli, args []string) (int, error) {
+	targets := c.String("targets", "", "file that says how to start each version")
+	base := c.String("baseline", "", "version that should fail")
+	cand := c.String("candidate", "", "version that should not")
+	repeat := c.Int("repeat", 30, "runs per version, with barriers and again without")
+	out := c.String("out", "", "write the evidence file")
+	export := c.String("export", "", "write a Go test for the candidate to regress/services/NAME")
+	force := c.Bool("force", false, "with -export, replace another test of that name")
+	if err := c.parse(args, 1); err != nil {
+		return exitInput, err
+	}
+	switch {
+	case *targets == "":
+		return exitInput, errors.New("say how to start the versions with -targets FILE")
+	case *repeat < 1 || *repeat > external.MaxRuns:
+		return exitInput, fmt.Errorf("-repeat must be 1 to %d", external.MaxRuns)
+	case *export != "" && !external.TestName(*export):
+		return exitInput, fmt.Errorf("test name %q must be short lowercase words", *export)
+	}
+	b, err := read(c.args[0], 1<<20)
+	if err != nil {
+		return exitInput, err
+	}
+	e, err := external.DecodeExperiment(b)
+	if err != nil {
+		return exitInput, err
+	}
+	programs, err := external.Programs(*targets)
+	if err != nil {
+		return exitInput, err
+	}
+	p, q := programs[*base], programs[*cand]
+	if p == nil || q == nil {
+		return exitInput, fmt.Errorf("-baseline and -candidate must name versions in %s: it names %s", *targets, strings.Join(slices.Sorted(maps.Keys(programs)), ", "))
+	}
+	if p == q {
+		return exitInput, errors.New("choose two different versions")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	ev, err := external.Compare(ctx, *e, p, q, *repeat, nil)
+	if err != nil {
+		var known *external.Problem
+		if errors.As(err, &known) && known.Code == "unsupported" {
+			return exitInput, err
+		}
+		return exitTool, err
+	}
+	if *out != "" {
+		if err := writeJSON(*out, ev); err != nil {
+			return exitTool, err
+		}
+	}
+	if *export != "" {
+		if ev.Verdict.Status != external.Held {
+			return exitViolation, fmt.Errorf("only a result of %s can be exported, this one is %s", external.Held, ev.Verdict.Status)
+		}
+		_, root, err := registry()
+		if err != nil {
+			return exitTool, err
+		}
+		files, err := external.Export(root, *export, *targets, ev)
+		if err != nil {
+			return exitInput, err
+		}
+		if err := clash(root, files, *force); err != nil {
+			return exitInput, err
+		}
+		for name, body := range files {
+			at := filepath.Join(root, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+				return exitTool, err
+			}
+			if err := writeFile(at, []byte(body)); err != nil {
+				return exitTool, err
 			}
 		}
-		fmt.Printf("%-10s %d traces\n", "replayed", v.Replayed)
-		for _, d := range append(v.Discrepancies, v.Notes...) {
-			fmt.Println("  " + d)
+	}
+	return externalExit(ev.Verdict), c.print(ev, func() {
+		printExternal(ev)
+		if *out != "" {
+			fmt.Printf("\nevidence   %s\n", *out)
 		}
-		fmt.Println("Consistent records are not proof of where they came from.")
+		if *export != "" {
+			fmt.Printf("\nexported   regress/services/%s\n", *export)
+		}
 	})
+}
+
+func externalExit(v external.Verdict) int {
+	switch v.Status {
+	case external.Held:
+		return exitOK
+	case external.Flaky, external.Inconclusive:
+		return exitInconclusive
+	}
+	return exitViolation
+}
+
+func printExternal(e *external.Evidence) {
+	fmt.Printf("%-10s %s\n%-10s %s against %s\n", "result", e.Verdict.Status, "versions", e.Baseline.ID, e.Candidate.ID)
+	for _, r := range e.Verdict.Reasons {
+		fmt.Println("  " + r)
+	}
+	fmt.Printf("\n%-12s %-12s %5s %5s %6s %7s %9s\n", "version", "mode", "runs", "kept", "broke", "silent", "unusable")
+	for _, t := range e.Verdict.Tallies {
+		fmt.Printf("%-12s %-12s %5d %5d %6d %7d %9d\n", t.Target, t.Mode, t.Runs, t.Kept, t.Broke, t.Silent, t.Unusable)
+	}
+	fmt.Println("\nNot checked for an outside service:")
+	for _, u := range external.Unavailable {
+		fmt.Println("  " + u)
+	}
 }
 
 func report(c *cli, args []string) (int, error) {
@@ -562,11 +924,15 @@ func report(c *cli, args []string) (int, error) {
 	if err := c.parse(args, 1); err != nil {
 		return exitInput, err
 	}
-	b, err := read(c.args[0], review.MaxCase)
+	b, err := read(c.args[0], evidence.MaxSealed)
 	if err != nil {
 		return exitInput, err
 	}
-	v := review.VerifyCase(b, false)
+	v := evidence.Check(b, evidence.Options{})
+	if v.Consistent && v.External != nil {
+		return exitInput, errors.New("a report page shows a case. Open evidence of outside services in the workbench")
+	}
+	b = evidence.Subject(b)
 	if !v.Consistent {
 		return exitInput, fmt.Errorf("refusing to report a case that does not verify: %s", strings.Join(v.Discrepancies, "; "))
 	}
@@ -574,27 +940,41 @@ func report(c *cli, args []string) (int, error) {
 	if err != nil {
 		return exitTool, err
 	}
-	if err := os.WriteFile(*out, page, 0o644); err != nil {
+	if err := writeFile(*out, page); err != nil {
 		return exitTool, err
 	}
-	fmt.Printf("wrote %s (%d KB). It opens offline in any browser.\n", *out, len(page)/1024)
-	return exitOK, nil
+	return exitOK, c.print(map[string]any{"file": *out, "bytes": len(page)}, func() {
+		fmt.Printf("wrote %s (%d KB). It opens offline in any browser.\n", *out, len(page)/1024)
+	})
 }
 
 func sweep(c *cli, args []string) (int, error) {
 	from := c.Int64("from", 1, "first seed")
 	seeds := c.Int("seeds", 150, "seeds per profile")
 	policies := c.String("policies", "safe,early", "comma separated")
+	profiles := c.String("profiles", "", "comma separated, the seven original ones by default")
 	out := c.String("out", "sweep.jsonl", "one line per finished run, reused on restart")
 	if err := c.parse(args, 0); err != nil {
 		return exitInput, err
+	}
+	if *seeds < 1 {
+		return exitInput, errors.New("-seeds must be at least 1")
 	}
 	for _, p := range strings.Split(*policies, ",") {
 		if teaching.All[p] == nil {
 			return exitInput, fmt.Errorf("unknown policy %q", p)
 		}
 	}
-	s, err := bench.Sweep(*out, *from, *seeds, strings.Split(*policies, ","))
+	names := strings.Split(*profiles, ",")
+	if *profiles == "" {
+		names = lab.Profiles
+	}
+	for _, p := range names {
+		if !lab.Generates(p) {
+			return exitInput, fmt.Errorf("unknown profile %q", p)
+		}
+	}
+	s, err := bench.Sweep(*out, *from, *seeds, strings.Split(*policies, ","), names)
 	if err != nil {
 		return exitTool, err
 	}
@@ -613,7 +993,7 @@ func sweep(c *cli, args []string) (int, error) {
 		for _, t := range s.Totals {
 			fmt.Printf("%-8s %-16s %9d %6d %10d %12d %6d %11d %10d\n", t.Policy, t.Profile, t.Attempted, t.Legal, t.Violations, t.Inconclusive, t.Errors, t.NoProgress, t.Invariants)
 		}
-		fmt.Printf("ran %d, resumed %d, %.1f s\n", s.Ran, s.Resumed, float64(s.WallMillis)/1000)
+		fmt.Printf("ran %d, resumed %d, %.1f s, each run in %s\n", s.Ran, s.Resumed, float64(s.WallMillis)/1000, *out)
 	})
 }
 
@@ -715,7 +1095,7 @@ func scenarios(c *cli, args []string) (int, error) {
 		for _, r := range lab.Scenarios() {
 			fmt.Printf("%-20s %s\n", r.Name, r.Note)
 		}
-		p := append([]string(nil), lab.Profiles...)
+		p := slices.Concat(lab.Profiles, lab.Families)
 		sort.Strings(p)
 		fmt.Printf("\ngenerated profiles: %s\n", strings.Join(p, ", "))
 	})

@@ -1,0 +1,144 @@
+{
+ "baseline": "stale-install",
+ "family": "lagging-replica",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "stale-install lagging-replica 41",
+  "seed": 528322280544996,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "snapshotEvery": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 13,
+    "kind": "campaign",
+    "node": 1
+   },
+   {
+    "id": "stop-3",
+    "at": 236,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "claim-asha",
+    "at": 336,
+    "kind": "request",
+    "node": 1,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "look-1",
+    "at": 391,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "extra-1",
+    "at": 400,
+    "kind": "degrade",
+    "from": 2,
+    "to": 3,
+    "duration": 394,
+    "loss": 277,
+    "dup": 195,
+    "extra": 29
+   },
+   {
+    "id": "start-3",
+    "at": 564,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "look-2",
+    "at": 575,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "look-2"
+   },
+   {
+    "id": "look-3",
+    "at": 726,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "look-3"
+   },
+   {
+    "id": "elect-late",
+    "at": 1476,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "extra-2",
+    "at": 1533,
+    "kind": "campaign",
+    "node": 3
+   },
+   {
+    "id": "extra-3",
+    "at": 1627,
+    "kind": "crash",
+    "node": 1
+   },
+   {
+    "id": "extra-4",
+    "at": 1855,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "claim-kabir",
+    "at": 1925,
+    "kind": "request",
+    "node": 1,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

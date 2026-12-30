@@ -10,8 +10,9 @@ import (
 )
 
 const (
-	TraceSchema = "ackfork.trace/v1"
-	Engine      = "ackfork-engine/1"
+	TraceSchema  = "ackfork.trace/v2"
+	TraceSchema1 = "ackfork.trace/v1"
+	Engine       = "ackfork-engine/1"
 )
 
 // Event is one thing that happened. Cause is the sequence number of the event
@@ -90,7 +91,8 @@ type Trace struct {
 	Skipped    []string     `json:"skipped"` // actions whose precondition did not hold
 	Converged  bool         `json:"converged"`
 	Truncated  bool         `json:"truncated,omitempty"` // stopped at a bound before the horizon
-	Digest     string       `json:"digest"`
+	Digest     string       `json:"digest"`              // stable event fingerprint, also used by v1 cursors
+	Identity   string       `json:"identity,omitempty"`  // versioned, policy-bound fingerprint
 }
 
 // digest covers the recipe, every event and the client history.
@@ -155,7 +157,7 @@ func (t *Trace) Replies() []Reply {
 		case "reply-sent":
 			sent[e.Seq] = e
 		case "reply-received":
-			if e.Out == nil || e.Out.Result == "retry" {
+			if e.Out == nil || e.Out.Result == "retry" || e.Out.Result == "queued" { // neither settles anything
 				continue
 			}
 			s := sent[e.Cause]
@@ -204,4 +206,17 @@ func (t *Trace) AgreedAt() int {
 }
 
 // Sound reports whether the stored digest matches the content.
-func (t *Trace) Sound() bool { return t.Schema == TraceSchema && t.Digest == t.digest() }
+func (t *Trace) Sound() bool {
+	if t.Schema == TraceSchema1 {
+		return t.Identity == "" && t.Digest == t.digest()
+	}
+	return t.Schema == TraceSchema && t.Identity == t.identity() && t.Digest == t.digest()
+}
+
+// identity binds the event digest to the execution context without changing
+// historical replay fingerprints. It is a consistency check, not a signature.
+func (t *Trace) identity() string {
+	b, _ := json.Marshal([]string{t.Schema, t.Engine, t.Policy, t.Digest})
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}

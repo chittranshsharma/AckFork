@@ -41,6 +41,7 @@ func newReport() Report {
 // claim collects every reply to one logical operation.
 type claim struct {
 	op    Operation
+	key   string // who and what, never a name made up for the report
 	calls []Row
 	ends  []Row // terminal replies, in recorded order
 	loose bool  // a call is missing, so nothing is known to precede this claim
@@ -115,7 +116,7 @@ func collect(f *File, r *Report) []*claim {
 		if !seen {
 			i = len(r.Attempts)
 			at[row.Attempt] = i
-			r.Attempts = append(r.Attempts, Attempt{ID: row.Attempt, Request: row.Request, Op: c.Op, Buyer: c.Buyer, Invoked: c.ID, Observed: []string{}, Results: []string{}})
+			r.Attempts = append(r.Attempts, Attempt{ID: row.Attempt, InvocationOrdinal: c.Ord, Client: c.Client, Request: row.Request, Op: c.Op, Buyer: c.Buyer, Invoked: c.ID, Observed: []string{}, Results: []string{}})
 		}
 		if row.Type == "observe" {
 			r.Attempts[i].Observed = append(r.Attempts[i].Observed, row.ID)
@@ -139,7 +140,7 @@ func collect(f *File, r *Report) []*claim {
 			// true at some moment of its own, so it is checked as its own read.
 			answers[key]++
 			calls := k.calls
-			k = &claim{op: Operation{ID: fmt.Sprintf("%s, answer %d", id, answers[key]+1), Kind: kind, Request: row.Request, Result: "unresolved", Call: k.op.Call, Attempts: k.op.Attempts}, calls: calls}
+			k = &claim{op: Operation{ID: fmt.Sprintf("%s, answer %d", id, answers[key]+1), Kind: kind, Request: row.Request, Result: "unresolved", Call: k.op.Call, Attempts: k.op.Attempts}, key: key, calls: calls}
 			claims = append(claims, k)
 		} else if k == nil {
 			for _, more := range []string{" (" + buyer + ")", " (" + kind + ")", " (" + row.ID + ")"} {
@@ -147,8 +148,11 @@ func collect(f *File, r *Report) []*claim {
 					id = row.Request + more
 				}
 			}
+			for i, base := 2, id; taken[id]; i++ {
+				id = fmt.Sprintf("%s #%d", base, i)
+			}
 			taken[id] = true
-			k = &claim{op: Operation{ID: id, Kind: kind, Request: row.Request, Buyer: buyer, Result: "unresolved"}}
+			k = &claim{op: Operation{ID: id, Kind: kind, Request: row.Request, Buyer: buyer, Result: "unresolved"}, key: key}
 			index[key] = k
 			claims = append(claims, k)
 		}
@@ -168,20 +172,21 @@ func collect(f *File, r *Report) []*claim {
 	}
 	// Reads share an outcome per request. A claim settles only itself.
 	settled, listed := map[string]bool{}, map[string]bool{}
-	name := func(k *claim) string {
+	name := func(k *claim) (key, shown string) {
 		if k.op.Kind == "read" {
-			return "read\x00" + k.op.Request
+			return "read\x00" + k.op.Request, k.op.Request
 		}
-		return "reserve\x00" + k.op.ID
+		return k.key, k.op.ID
 	}
 	for _, k := range claims {
 		r.Operations = append(r.Operations, k.op)
-		settled[name(k)] = settled[name(k)] || len(k.ends) > 0
+		n, _ := name(k)
+		settled[n] = settled[n] || len(k.ends) > 0
 	}
 	for _, k := range claims {
-		if n := name(k); !settled[n] && !listed[n] {
+		if n, shown := name(k); !settled[n] && !listed[n] {
 			listed[n] = true
-			r.Unresolved = append(r.Unresolved, n[strings.IndexByte(n, 0)+1:])
+			r.Unresolved = append(r.Unresolved, shown)
 		}
 	}
 	return claims
@@ -382,6 +387,18 @@ func search(f *File, claims []*claim, before func(a, b Row) bool, r *Report) {
 		}
 	}
 
+	// Operation order alone loses information about forced overlaps. For
+	// small complete recordings, quantify over actual recorder orders.
+	uncertain := !recorder && v == Legal && len(r.Gaps) == 0 && (pending || !everyOrderLegal(ops, opBefore, budget))
+	if uncertain && len(f.Rows) <= 10 && len(ops) <= 8 {
+		r.Checker.Engines = append(r.Checker.Engines, "recorder order enumeration")
+		switch recorderOrders(f.Rows, kept, ops, before, budget) {
+		case Legal:
+			uncertain = pending
+		case Violated:
+			v, r.Witness = Violated, nil
+		}
+	}
 	switch {
 	case v == Inconclusive || v == "":
 		r.Gaps = append(r.Gaps, Gap{Text: "The search budget ran out before a verdict."})
@@ -396,7 +413,7 @@ func search(f *File, claims []*claim, before func(a, b Row) bool, r *Report) {
 		r.Findings = append(r.Findings, Finding{Rule: "not-linearizable", Breaks: true, Records: recs, Requests: reqs, Text: explain(kept)})
 	case len(r.Gaps) > 0:
 		r.Checker.Note = "What was recorded fits the contract. That is not a legal verdict while records are missing."
-	case !recorder && (pending || !everyOrderLegal(ops, opBefore, budget)):
+	case uncertain:
 		r.Gaps = append(r.Gaps, Gap{Text: "The order of these calls matters here, and no trusted source gives it."})
 	default:
 		r.Contract = Legal

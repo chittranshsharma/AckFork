@@ -1,0 +1,84 @@
+{
+ "baseline": "crossed",
+ "family": "second-buyer",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "crossed second-buyer 19",
+  "seed": 938952958456998,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 29,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "claim-asha",
+    "at": 332,
+    "kind": "request",
+    "node": 1,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "claim-kabir",
+    "at": 727,
+    "kind": "request",
+    "node": 3,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "extra-2",
+    "at": 1430,
+    "kind": "drop-replies",
+    "node": 2,
+    "duration": 118
+   },
+   {
+    "id": "extra-1",
+    "at": 1653,
+    "kind": "lose",
+    "from": 1,
+    "to": 2,
+    "nth": 16
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

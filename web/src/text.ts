@@ -1,5 +1,7 @@
-import type { Audit, Event, Reply, Side, Trace } from './types.ts'
+import type { Audit, Event, Parent, Pending, Reply, Review, Side, Trace } from './types.ts'
 import { confirmations, nodeName, person, seat } from './trace.ts'
+
+export { person }
 
 const list = (names: string[]) => (names.length < 2 ? (names[0] ?? 'no one') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1))
 export const nodes = (ns: number[]) => list(ns.map(nodeName))
@@ -11,6 +13,28 @@ const results: Record<string, string> = {
 export const resultText = (r: string) => results[r] ?? r
 
 const messages: Record<string, string> = { vote: 'vote request', 'vote-reply': 'vote', append: 'entries', 'append-reply': 'acknowledgment', snapshot: 'snapshot' }
+
+/** Engine names such as "message 1>2#7", as people read them. */
+const spelled = (s: string) => s.replace(/(\d+)>(\d+)#(\d+)/, (_, a, b, k) => `${k} from ${nodeName(+a)} to ${nodeName(+b)}`)
+
+export function pendingText(p: Pending): string {
+  const n = p.node ? nodeName(p.node) : ''
+  const m = p.msg
+  switch (p.kind) {
+    case 'message': return `${nodeName(m!.from)} to ${nodeName(m!.to)}: ${m!.type === 'append' && !m!.entries ? 'heartbeat' : messages[m!.type]}${m!.entries ? ` (${m!.entries})` : ''}${p.id.endsWith(' copy') ? ', second copy' : ''}`
+    case 'timer': return `${n}'s timer`
+    case 'flush': return `${n}'s disk write`
+    case 'call': return `Request ${p.id.slice(5)} to ${n}`
+    case 'answer': return `${n}'s answer to ${p.request}: ${resultText(p.result ?? '').toLowerCase()}`
+  }
+  return p.id
+}
+
+/** Where a branch left its parent. */
+export const pointText = (p: Parent) => (p.seq ? `${p.side} event ${p.seq}, tick ${p.at}` : `after tick ${p.at}`)
+
+/** A reduced case can lose the evidence against a candidate, so the full one decides first. */
+export const deciding = (full: Review, reduced?: Review) => (full.decision === 'fixed-on-this-case' && reduced ? reduced : full)
 
 export function eventText(e: Event): string {
   const n = e.node ? nodeName(e.node) : ''
@@ -45,16 +69,20 @@ export function eventText(e: Event): string {
     case 'fenced': return `${n} ignores a late callback for entry ${e.index}`
     case 'degrade': return `Network degrades: ${e.note}`
     case 'drop-replies': return `Answers from ${n} are lost until ${e.index}`
+    case 'slow-replies': return `Answers from ${n} are slow until ${e.index}: ${e.note}`
+    case 'disk-failing': return `${n}'s disk will refuse its next write`
+    case 'write-lost': return `${n}'s disk refused a write, and ${n} went on as if it had worked`
     case 'lose': return `Message ${m!.id.replace('>', ' to ')} will be lost`
     case 'skipped': return `Input ${e.action} could not be applied: ${e.note}`
     case 'input': return `Input: ${e.action}`
+    case 'edit': return `Changed by hand: ${spelled(e.note ?? '')}`
   }
   return e.kind
 }
 
 /** Engine text uses raw IDs. This shows people's names the way the rest of the page does. */
 export const named = (text: string, t: { recipe: { actions: { client?: string; buyer?: string }[] } } | { rows: { client?: string; buyer?: string }[] }) => {
-  const people = new Set(('recipe' in t ? t.recipe.actions : t.rows).flatMap((a) => [a.client, a.buyer]).filter((x) => x))
+  const people = new Set(('recipe' in t ? (t.recipe.actions ?? []) : t.rows).flatMap((a) => [a.client, a.buyer]).filter((x) => x))
   return text.replace(/[A-Za-z]+/g, (w, i: number) => (people.has(w) && !/[-/#]/.test(text[i - 1] ?? '') ? person(w) : w))
 }
 
@@ -76,6 +104,11 @@ export function because(t: Trace, s: Side): string {
   const bad = s.contract.findings.find((f) => f.breaks)
   const first = s.replies.find((r) => !r.supported)
   const total = t.recipe.nodes
+  if (!bad && first) {
+    const lucky = 'Nobody was misled this time.'
+    if (first.index === 0) return `${lucky} But node ${nodeName(first.node)} answered from its own memory without asking the others.`
+    return `${lucky} But node ${nodeName(first.node)} said yes with the claim on ${first.stored.length} of ${total} disks, before it was committed. A commit needs ${first.need}.`
+  }
   if (!bad || !first) {
     const won = confirmations(s)[0]
     if (!won || s.contract.contract !== 'legal') return s.progress.checks.find((c) => !c.ok)?.text ?? s.contract.gaps[0]?.text ?? ''
@@ -124,6 +157,31 @@ export const decisions: Record<string, { title: string; tone: 'good' | 'bad' | '
   'infrastructure-error': { title: 'A Version Did Not Run', tone: 'unsure' },
 }
 
+export const strategies: Record<string, { title: string; text: string; pair: boolean }> = {
+  hybrid: { title: 'Hybrid', text: 'Guesses with cheap checks, then checks everything again in full.', pair: true },
+  paired: { title: 'Paired', text: 'Checks both versions and every control run at each step.', pair: true },
+  'recovery-aware': { title: 'Baseline, faults must end', text: 'Never runs the candidate, so it can lose the evidence for or against it.', pair: false },
+  'baseline-only': { title: 'Baseline only', text: 'Never runs the candidate, so it can lose the evidence for or against it.', pair: false },
+}
+
+export const levels: Record<string, string> = { integrity: 'Records', replay: 'Replay', reduction: 'Reduction log', rebuild: 'Binaries', rerun: 'Fresh runs', publisher: 'Publisher' }
+export const levelWords: Record<string, { word: string; tone: 'good' | 'bad' | 'unsure' }> = {
+  intact: { word: 'Intact', tone: 'good' }, unsealed: { word: 'Not sealed', tone: 'unsure' }, altered: { word: 'Altered', tone: 'bad' }, unreadable: { word: 'Not readable', tone: 'bad' },
+  agreed: { word: 'Agrees', tone: 'good' }, mismatch: { word: 'Differs', tone: 'bad' }, 'not-run': { word: 'Not checked', tone: 'unsure' }, 'not-applicable': { word: 'Does not apply', tone: 'unsure' },
+  unavailable: { word: 'Not possible here', tone: 'unsure' }, unverifiable: { word: 'Cannot tell', tone: 'unsure' },
+  unsigned: { word: 'Not signed', tone: 'unsure' }, 'unknown-signer': { word: 'Unknown signer', tone: 'unsure' }, 'wrong-signer': { word: 'Another signer', tone: 'bad' },
+  'invalid-signature': { word: 'Invalid signature', tone: 'bad' }, authenticated: { word: 'Signed by your key', tone: 'good' },
+}
+
+export const outsideTitles: Record<string, { title: string; tone: 'good' | 'bad' | 'unsure' }> = {
+  'held-on-this-schedule': { title: 'Held on This Schedule', tone: 'good' },
+  'candidate-broke': { title: 'The Candidate Breaks the Contract', tone: 'bad' },
+  'candidate-silent': { title: 'The Candidate Left a Request Unanswered', tone: 'bad' },
+  'baseline-did-not-fail': { title: 'The Baseline Did Not Fail', tone: 'unsure' },
+  flaky: { title: 'The Baseline Fails Only Sometimes', tone: 'unsure' },
+  inconclusive: { title: 'Inconclusive', tone: 'unsure' },
+}
+
 export const auditTitle = (a: Audit): { title: string; tone: 'good' | 'bad' | 'unsure' } => {
   switch (a.status) {
     case 'legal': return { title: 'This Recording Keeps the Contract', tone: 'good' }
@@ -148,6 +206,14 @@ export const actionText = (a: { kind: string; node?: number; client?: string; op
     case 'lose': return `Lose message ${a.nth} from ${nodeName(a.from ?? 0)} to ${nodeName(a.to ?? 0)}`
     case 'drop-replies': return `Lose answers from ${n}`
     case 'degrade': return 'Degrade network'
+    case 'fail-disk': return `Refuse the next disk write of ${n}`
+    case 'reboot': return `Restart ${n} without a pause`
+    case 'slow-replies': return `Slow down answers from ${n}`
   }
   return a.kind
+}
+
+/** A command as the shell on this computer takes it. The engine writes it for a POSIX shell. */
+export function shell(command: string, windows: boolean): string {
+  return windows ? command.replace(/^(\w+)=(\S+) /, '$$env:$1="$2"; ') : command
 }

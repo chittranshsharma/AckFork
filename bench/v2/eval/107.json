@@ -1,0 +1,120 @@
+{
+ "baseline": "lost-write",
+ "family": "disk-failure",
+ "recipe": {
+  "schema": "ackfork.recipe/v2",
+  "name": "lost-write disk-failure 58",
+  "seed": 2677172562555112,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 36,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "stop-1",
+    "at": 182,
+    "kind": "crash",
+    "node": 1
+   },
+   {
+    "id": "disk",
+    "at": 254,
+    "kind": "fail-disk",
+    "node": 3
+   },
+   {
+    "id": "claim-asha",
+    "at": 268,
+    "kind": "request",
+    "node": 2,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "reboot",
+    "at": 435,
+    "kind": "reboot",
+    "node": 3
+   },
+   {
+    "id": "stop-2",
+    "at": 470,
+    "kind": "crash",
+    "node": 2
+   },
+   {
+    "id": "start-1",
+    "at": 767,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "extra-1",
+    "at": 1054,
+    "kind": "drop-replies",
+    "node": 3,
+    "duration": 111
+   },
+   {
+    "id": "extra-2",
+    "at": 1185,
+    "kind": "lose",
+    "from": 3,
+    "to": 1,
+    "nth": 3
+   },
+   {
+    "id": "start-2",
+    "at": 1449,
+    "kind": "restart",
+    "node": 2
+   },
+   {
+    "id": "claim-kabir",
+    "at": 1507,
+    "kind": "request",
+    "node": 3,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

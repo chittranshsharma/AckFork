@@ -585,3 +585,28 @@ func TestOracleFuzz(t *testing.T) {
 	}
 	t.Logf("failures: %v", bad)
 }
+
+// The recordings of the new mechanisms, judged by the oracle and by the auditor.
+// Only the abandoned claim leaves a history that some correct service could have
+// produced.
+func TestOracleOnMechanismRecordings(t *testing.T) {
+	explainable := map[string]bool{"leader-change": true}
+	for _, name := range []string{"retry-after-restart", "late-answer", "second-buyer", "lagging-replica", "disk-failure", "leader-change"} {
+		b, err := os.ReadFile("../docs/evidence/v2/mechanisms/" + name + ".jsonl")
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := Parse(bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var o oracle
+		some, _ := o.judge(f, oracleGaps(f))
+		if some != explainable[name] {
+			t.Errorf("%s: oracle says explainable=%v", name, some)
+		}
+		if got := AuditBytes(b).Status == "violation"; got == some {
+			t.Errorf("%s: auditor and oracle disagree", name)
+		}
+	}
+}

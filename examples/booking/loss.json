@@ -1,0 +1,12 @@
+{
+  "schema": "ackfork.experiment/v1",
+  "name": "Lost reply, read, restart and retry",
+  "resource": "show-01/A17",
+  "deadline_ms": 8000,
+  "steps": [
+    { "fault": "drop-reply", "calls": [{ "client": "asha", "operation": "reserve", "buyer": "asha", "request": "claim" }] },
+    { "calls": [{ "client": "mira", "operation": "read", "request": "check" }] },
+    { "restart": true },
+    { "calls": [{ "client": "asha", "operation": "reserve", "buyer": "asha", "request": "claim" }] }
+  ]
+}

@@ -56,7 +56,7 @@ export function Evidence({ run, selected, onJump }: { run: Run; selected: number
   )
 }
 
-const major = new Set(['reply-received', 'client-timeout', 'request-sent', 'partition', 'heal', 'crash', 'start', 'role', 'propose', 'commit', 'restore', 'compact', 'reply-lost', 'skipped', 'still-waiting', 'degrade', 'drop-replies', 'lose', 'fenced'])
+const major = new Set(['reply-received', 'client-timeout', 'request-sent', 'partition', 'heal', 'crash', 'start', 'role', 'propose', 'commit', 'restore', 'compact', 'reply-lost', 'edit', 'skipped', 'still-waiting', 'degrade', 'drop-replies', 'slow-replies', 'disk-failing', 'write-lost', 'lose', 'fenced'])
 
 /** The same trace as a list. Rows stay light with content-visibility. */
 export const Events = memo(function Events({ run, seq, all, onAll, onJump }: { run: Run; seq: number; all: boolean; onAll: (v: boolean) => void; onJump: (seq: number) => void }) {
@@ -92,7 +92,7 @@ export function Facts({ run }: { run: Run }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="evidence">
-      <h2>Four Separate Checks</h2>
+      <h2>Separate Checks</h2>
       <Checks side={side} />
       {side.progress.checks.length > 0 && (
         <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>

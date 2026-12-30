@@ -1,0 +1,165 @@
+{
+ "baseline": "forgetful",
+ "family": "rolling-restart",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "forgetful rolling-restart 45",
+  "seed": 4047290773089657,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "snapshotEvery": 1,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 7,
+    "kind": "campaign",
+    "node": 3
+   },
+   {
+    "id": "drop",
+    "at": 187,
+    "kind": "drop-replies",
+    "node": 3,
+    "duration": 43
+   },
+   {
+    "id": "claim-asha",
+    "at": 197,
+    "kind": "request",
+    "node": 3,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "stop-1",
+    "at": 385,
+    "kind": "crash",
+    "node": 1
+   },
+   {
+    "id": "extra-2",
+    "at": 416,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "start-1",
+    "at": 429,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "look-1",
+    "at": 444,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "stop-2",
+    "at": 510,
+    "kind": "crash",
+    "node": 2
+   },
+   {
+    "id": "start-2",
+    "at": 563,
+    "kind": "restart",
+    "node": 2
+   },
+   {
+    "id": "stop-3",
+    "at": 599,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "start-3",
+    "at": 680,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "extra-3",
+    "at": 1065,
+    "kind": "partition",
+    "groups": [
+     [
+      3
+     ],
+     [
+      1,
+      2
+     ]
+    ]
+   },
+   {
+    "id": "extra-6",
+    "at": 1077,
+    "kind": "request",
+    "node": 1,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-6"
+   },
+   {
+    "id": "extra-4",
+    "at": 1246,
+    "kind": "partition",
+    "groups": [
+     [
+      1
+     ],
+     [
+      3,
+      2
+     ]
+    ]
+   },
+   {
+    "id": "extra-1",
+    "at": 1447,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "extra-5",
+    "at": 1499,
+    "kind": "heal"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

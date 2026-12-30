@@ -1,0 +1,114 @@
+{
+ "baseline": "forgetful",
+ "family": "rolling-restart",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "forgetful rolling-restart 98",
+  "seed": 455163628879380,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "snapshotEvery": 1,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 10,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "drop",
+    "at": 197,
+    "kind": "drop-replies",
+    "node": 2,
+    "duration": 73
+   },
+   {
+    "id": "claim-asha",
+    "at": 207,
+    "kind": "request",
+    "node": 2,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "stop-1",
+    "at": 377,
+    "kind": "crash",
+    "node": 1
+   },
+   {
+    "id": "start-1",
+    "at": 454,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "stop-2",
+    "at": 510,
+    "kind": "crash",
+    "node": 2
+   },
+   {
+    "id": "start-2",
+    "at": 588,
+    "kind": "restart",
+    "node": 2
+   },
+   {
+    "id": "stop-3",
+    "at": 627,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "start-3",
+    "at": 674,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "extra-1",
+    "at": 1336,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "extra-2",
+    "at": 1526,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

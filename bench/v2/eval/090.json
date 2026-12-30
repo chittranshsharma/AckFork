@@ -1,0 +1,193 @@
+{
+ "baseline": "lost-write",
+ "family": "disk-failure",
+ "recipe": {
+  "schema": "ackfork.recipe/v2",
+  "name": "lost-write disk-failure 2",
+  "seed": 331733384609517,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 33,
+    "kind": "campaign",
+    "node": 1
+   },
+   {
+    "id": "stop-3",
+    "at": 174,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "claim-asha",
+    "at": 232,
+    "kind": "request",
+    "node": 1,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "disk",
+    "at": 251,
+    "kind": "fail-disk",
+    "node": 2
+   },
+   {
+    "id": "look-1",
+    "at": 455,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "stop-1",
+    "at": 457,
+    "kind": "crash",
+    "node": 1
+   },
+   {
+    "id": "reboot",
+    "at": 460,
+    "kind": "reboot",
+    "node": 2
+   },
+   {
+    "id": "extra-5",
+    "at": 608,
+    "kind": "partition",
+    "groups": [
+     [
+      2
+     ],
+     [
+      1,
+      3
+     ]
+    ]
+   },
+   {
+    "id": "start-3",
+    "at": 643,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "extra-7",
+    "at": 748,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "extra-1",
+    "at": 843,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "look-2",
+    "at": 875,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "look-2"
+   },
+   {
+    "id": "extra-6",
+    "at": 911,
+    "kind": "heal"
+   },
+   {
+    "id": "extra-8",
+    "at": 914,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "claim-kabir",
+    "at": 1252,
+    "kind": "request",
+    "node": 3,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "start-1",
+    "at": 1497,
+    "kind": "restart",
+    "node": 1
+   },
+   {
+    "id": "extra-2",
+    "at": 1574,
+    "kind": "partition",
+    "groups": [
+     [
+      2
+     ],
+     [
+      3,
+      1
+     ]
+    ]
+   },
+   {
+    "id": "extra-3",
+    "at": 1644,
+    "kind": "partition",
+    "groups": [
+     [
+      3
+     ],
+     [
+      2,
+      1
+     ]
+    ]
+   },
+   {
+    "id": "extra-4",
+    "at": 1743,
+    "kind": "heal"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

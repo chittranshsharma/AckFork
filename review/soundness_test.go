@@ -5,11 +5,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"ackfork/history"
 	"ackfork/lab"
 	"ackfork/target"
 )
@@ -188,4 +190,112 @@ func TestRegistryServesTwoRequestsAtOnce(t *testing.T) {
 		go func() { defer wg.Done(); fresh.List() }()
 	}
 	wg.Wait()
+}
+
+// A candidate that never answers a read has not done its job, whether or not the
+// recipe thought of asking for it.
+func TestAnUnansweredReadIsNoFix(t *testing.T) {
+	r := recipe(t, "last-seat")
+	r.Expect.FinalRead = ""
+	r.Expect.Resolve = slices.DeleteFunc(slices.Clone(r.Expect.Resolve), func(q string) bool { return !strings.HasPrefix(q, "req-") })
+	mute := fake{Runner: policy("safe"), post: func(t *lab.Trace) {
+		op := map[string]string{}
+		for i, x := range t.History.Rows {
+			if x.Type == "invoke" {
+				op[x.Attempt] = x.Op
+			} else if op[x.Attempt] == "read" {
+				t.History.Rows[i].Result, t.History.Rows[i].Owner, t.History.Rows[i].Receipt = "timeout", "", ""
+			}
+		}
+	}}
+	v := Compare(r, policy("early"), mute)
+	if len(v.Candidate.Contract.Unresolved) == 0 {
+		t.Fatal("the read was answered")
+	}
+	if v.Decision != Stalled {
+		t.Errorf("%s: %v", v.Decision, v.Reasons)
+	}
+	if v.Candidate.Problem() == "" {
+		t.Error("as a control or an exported test this would pass")
+	}
+}
+
+// What a case says in words has to follow from its observations as well.
+func TestStoredWordsAreChecked(t *testing.T) {
+	r := recipe(t, "last-seat")
+	early, safe := policy("early"), policy("safe")
+	fixed := func() Case {
+		d := Reduce(r, early, safe, Hybrid, Limits{Calls: 600})
+		return NewCase(Compare(r, early, safe), &d, Compare(d.Reduced, early, safe))
+	}
+	other := r
+	other.Seed += 7
+	for name, change := range map[string]func(c *Case){
+		"reasons":  func(c *Case) { c.Review.Reasons = []string{"All is well."} },
+		"separate": func(c *Case) { c.Review.Separate = true },
+		"build names": func(c *Case) {
+			c.Review.Baseline.Build, c.Review.Candidate.Build = c.Review.Candidate.Build, c.Review.Baseline.Build
+		},
+		"sign-off without a review": func(c *Case) { c.Review = nil },
+		"only the reduced case": func(c *Case) {
+			var f history.File = c.Full.Candidate.History
+			c.Import, c.Full, c.Review, c.Signoff, c.Reduction = &f, nil, nil, nil, nil
+		},
+		"reduction of another recipe": func(c *Case) {
+			d := Reduce(other, early, safe, Hybrid, Limits{Calls: 600})
+			c.Reduction, c.Reduced, c.ReducedReview = &d, nil, nil
+			s := SignOff(c.Review, nil)
+			c.Signoff = &s
+		},
+		"error next to a result": func(c *Case) { c.Reduction.Error = "x" },
+		"unknown strategy":       func(c *Case) { c.Reduction.Strategy = "Hybrid" },
+	} {
+		c := fixed()
+		b, _ := json.Marshal(c)
+		if x := VerifyCase(b, false); !x.Consistent {
+			t.Fatal(x.Discrepancies)
+		}
+		change(&c)
+		b, _ = json.Marshal(c)
+		if x := VerifyCase(b, false); x.Consistent {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if d := Reduce(r, early, safe, "Hybrid", Limits{Calls: 600}); d.Error == "" {
+		t.Error("reduced with a strategy that does not exist")
+	}
+}
+
+// Errors of a build end up in case files, which people share.
+func TestCaseFilesHoldNoPaths(t *testing.T) {
+	p, err := builds(t).Get("safe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := *p.(*Process)
+	gone.path = filepath.Join(t.TempDir(), "gone", "safe.exe")
+	v := Compare(recipe(t, "last-seat"), policy("early"), &gone)
+	home, _ := os.UserHomeDir()
+	for _, text := range append(v.Reasons, redact(`panic at `+home+`/my work/a.go:12 and C:\Users\someone\x.exe, "/srv/a/b.go:3" exit status 2`)) {
+		low := strings.ToLower(filepath.ToSlash(text))
+		for _, x := range []string{filepath.ToSlash(home), os.TempDir(), "users", "/srv", "gone"} {
+			if strings.Contains(low, strings.ToLower(filepath.ToSlash(x))) {
+				t.Errorf("%q names %q", text, x)
+			}
+		}
+		if !strings.Contains(text, "exit status 2") && !strings.Contains(text, "find") && !strings.Contains(text, "no such") {
+			t.Errorf("%q says too little", text)
+		}
+	}
+}
+
+// Requests that a branch added belong to its control runs too.
+func TestControlsKeepAddedRequests(t *testing.T) {
+	r := recipe(t, "no-fault")
+	r.Schema = lab.RecipeSchema2
+	r.Cuts = []lab.Cut{{At: 500, Do: []lab.Action{{ID: "third", Kind: "request", Node: 1, Client: "mira", Op: "reserve", Buyer: "mira", Request: "req-mira"}}}}
+	i := slices.IndexFunc(calm(r).Actions, func(a lab.Action) bool { return a.ID == "third" })
+	if i < 0 || calm(r).Actions[i].At != 500 {
+		t.Error("the control run lost a request")
+	}
 }

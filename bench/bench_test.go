@@ -11,7 +11,7 @@ import (
 
 func TestSweepResumesAndAddsUp(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
-	first, err := Sweep(path, 1, 6, []string{"safe", "early"})
+	first, err := Sweep(path, 1, 6, []string{"safe", "early"}, lab.Profiles)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestSweepResumesAndAddsUp(t *testing.T) {
 	if err := os.WriteFile(path, b[:len(b)*2/3], 0o600); err != nil {
 		t.Fatal(err)
 	}
-	again, err := Sweep(path, 1, 6, []string{"safe", "early"})
+	again, err := Sweep(path, 1, 6, []string{"safe", "early"}, lab.Profiles)
 	if err != nil {
 		t.Fatal(err)
 	}

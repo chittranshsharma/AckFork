@@ -1,0 +1,259 @@
+{
+  "auditOfTheRecordingAlone": {
+    "schema": "ackfork.audit/v1",
+    "status": "inconclusive",
+    "experiment": "lab",
+    "resource": "show-01/A17",
+    "contract": "legal",
+    "completion": "unresolved",
+    "evidence": "complete",
+    "findings": [],
+    "gaps": [],
+    "unresolved": [
+      "req-asha"
+    ],
+    "attempts": [
+      {
+        "id": "claim-asha#1",
+        "request": "req-asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "invoked": "e106",
+        "observed": [
+          "e113"
+        ],
+        "results": [
+          "queued"
+        ]
+      },
+      {
+        "id": "claim-kabir#1",
+        "request": "req-kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "invoked": "e218",
+        "observed": [
+          "e224"
+        ],
+        "results": [
+          "retry"
+        ]
+      },
+      {
+        "id": "claim-kabir#2",
+        "request": "req-kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "invoked": "e226",
+        "observed": [
+          "e251"
+        ],
+        "results": [
+          "confirmed"
+        ]
+      },
+      {
+        "id": "final-read#1",
+        "request": "final-read",
+        "op": "read",
+        "invoked": "e309",
+        "observed": [
+          "e314"
+        ],
+        "results": [
+          "retry"
+        ]
+      },
+      {
+        "id": "final-read#2",
+        "request": "final-read",
+        "op": "read",
+        "invoked": "e317",
+        "observed": [
+          "e342"
+        ],
+        "results": [
+          "owned"
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "id": "req-asha",
+        "kind": "reserve",
+        "request": "req-asha",
+        "buyer": "asha",
+        "result": "unresolved",
+        "attempts": [
+          "claim-asha#1"
+        ],
+        "call": 106
+      },
+      {
+        "id": "req-kabir",
+        "kind": "reserve",
+        "request": "req-kabir",
+        "buyer": "kabir",
+        "result": "confirmed",
+        "owner": "kabir",
+        "receipt": "A17-3285DD",
+        "attempts": [
+          "claim-kabir#1",
+          "claim-kabir#2"
+        ],
+        "call": 218,
+        "return": 251
+      },
+      {
+        "id": "final-read#1",
+        "kind": "read",
+        "request": "final-read",
+        "result": "unresolved",
+        "attempts": [
+          "final-read#1"
+        ],
+        "call": 309
+      },
+      {
+        "id": "final-read#2",
+        "kind": "read",
+        "request": "final-read",
+        "result": "owned",
+        "owner": "kabir",
+        "attempts": [
+          "final-read#2"
+        ],
+        "call": 317,
+        "return": 342
+      }
+    ],
+    "witness": [
+      "req-kabir",
+      "req-asha",
+      "final-read#2"
+    ],
+    "checker": {
+      "engines": [
+        "porcupine v1.3.1",
+        "exhaustive enumerator"
+      ],
+      "operations": 4
+    }
+  },
+  "correctVersion": "no problem found",
+  "finding": {
+    "rule": "stranded-request",
+    "breaks": true,
+    "records": [
+      "e106",
+      "e113",
+      "e342"
+    ],
+    "requests": [
+      "req-asha"
+    ],
+    "text": "req-asha had no answer by 1900, although final-read was asked later and answered.",
+    "assumes": "The recording covers the time up to the deadline."
+  },
+  "mechanism": {
+    "policy": "parked",
+    "cause": "A node without a leader says a claim is queued and forgets it.",
+    "trigger": "The claim arrives during an election.",
+    "fix": "The node asks the client to retry elsewhere.",
+    "family": "leader-change",
+    "scenario": "leader-change",
+    "rule": "stranded-request",
+    "without": [
+      "split-all",
+      "heal"
+    ]
+  },
+  "problem": "progress failed [stranded-request]: req-asha had no answer by 1900, although final-read was asked later and answered.",
+  "recipe": {
+    "schema": "ackfork.recipe/v1",
+    "name": "leader-change",
+    "note": "Every node is alone for a while. A claim arrives at one that knows no leader.",
+    "seed": 7,
+    "nodes": 3,
+    "resource": "show-01/A17",
+    "horizon": 2000,
+    "minDelay": 4,
+    "maxDelay": 14,
+    "flush": 2,
+    "apply": 2,
+    "retry": {
+      "timeout": 600,
+      "backoff": 20,
+      "maxAttempts": 8
+    },
+    "actions": [
+      {
+        "id": "elect-a",
+        "at": 10,
+        "kind": "campaign",
+        "node": 1
+      },
+      {
+        "id": "split-all",
+        "at": 200,
+        "kind": "partition",
+        "groups": [
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ]
+        ]
+      },
+      {
+        "id": "claim-asha",
+        "at": 600,
+        "kind": "request",
+        "node": 2,
+        "client": "asha",
+        "op": "reserve",
+        "buyer": "asha",
+        "request": "req-asha"
+      },
+      {
+        "id": "heal",
+        "at": 700,
+        "kind": "heal"
+      },
+      {
+        "id": "claim-kabir",
+        "at": 1100,
+        "kind": "request",
+        "node": 3,
+        "client": "kabir",
+        "op": "reserve",
+        "buyer": "kabir",
+        "request": "req-kabir"
+      },
+      {
+        "id": "final-read",
+        "at": 1500,
+        "kind": "request",
+        "node": 1,
+        "client": "mira",
+        "op": "read",
+        "request": "final-read"
+      }
+    ],
+    "expect": {
+      "deadline": 1900,
+      "resolve": [
+        "req-asha",
+        "req-kabir",
+        "final-read"
+      ],
+      "confirmed": 1,
+      "finalRead": "final-read",
+      "converge": true
+    }
+  }
+}

@@ -29,7 +29,7 @@ export function indexTrace(trace: Trace, side: Side): Index {
   const spans: Span[] = []
   const open = new Map<number, Span>()
   const cuts: Index['cuts'] = []
-  const actions = new Map(recipe.actions.map((a) => [a.id, a]))
+  const actions = new Map([...(recipe.actions ?? []), ...(recipe.cuts ?? []).flatMap((c) => c.do ?? [])].map((a) => [a.id, a]))
   for (const e of events) {
     if (e.client && !clients.includes(e.client)) clients.push(e.client)
     if (e.kind === 'send') {

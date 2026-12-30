@@ -1,0 +1,152 @@
+{
+ "baseline": "forgetful",
+ "family": "rolling-restart",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "forgetful rolling-restart 80",
+  "seed": 4441289452712783,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "snapshotEvery": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 26,
+    "kind": "campaign",
+    "node": 3
+   },
+   {
+    "id": "drop",
+    "at": 186,
+    "kind": "drop-replies",
+    "node": 3,
+    "duration": 53
+   },
+   {
+    "id": "claim-asha",
+    "at": 196,
+    "kind": "request",
+    "node": 3,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "look-1",
+    "at": 252,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "look-3",
+    "at": 309,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "look-3"
+   },
+   {
+    "id": "extra-2",
+    "at": 312,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "look-2",
+    "at": 413,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "look-2"
+   },
+   {
+    "id": "stop-2",
+    "at": 414,
+    "kind": "crash",
+    "node": 2
+   },
+   {
+    "id": "start-2",
+    "at": 454,
+    "kind": "restart",
+    "node": 2
+   },
+   {
+    "id": "stop-3",
+    "at": 508,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "start-3",
+    "at": 549,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "claim-kabir",
+    "at": 1130,
+    "kind": "request",
+    "node": 1,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "extra-3",
+    "at": 1187,
+    "kind": "degrade",
+    "from": 3,
+    "to": 1,
+    "duration": 659,
+    "loss": 97,
+    "dup": 106,
+    "extra": 19
+   },
+   {
+    "id": "extra-1",
+    "at": 1478,
+    "kind": "drop-replies",
+    "node": 3,
+    "duration": 55
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

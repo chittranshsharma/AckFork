@@ -3,6 +3,7 @@ package review
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -19,10 +20,17 @@ const (
 	// RecoveryAware is baseline-only with one structural rule and no candidate
 	// runs: a fault that was ended in the original must still be ended.
 	RecoveryAware = "recovery-aware"
+
+	// Hybrid searches like recovery-aware, treats what it finds as a guess, and
+	// keeps only what a full check of both versions confirms. See hybrid.go.
+	Hybrid = "hybrid"
 )
 
+// Strategies lists every name Reduce accepts. The first is the default.
+var Strategies = []string{Hybrid, Paired, RecoveryAware, BaselineOnly}
+
 // KnownStrategy reports whether Reduce accepts a strategy name.
-func KnownStrategy(s string) bool { return s == Paired || s == BaselineOnly || s == RecoveryAware }
+func KnownStrategy(s string) bool { return slices.Contains(Strategies, s) }
 
 // Signature pins what a smaller case must still show.
 type Signature struct {
@@ -39,9 +47,12 @@ func Sign(f history.Finding, h history.File) Signature {
 	}
 	saw := []string{}
 	for _, r := range h.Rows {
-		if in[r.ID] && r.Type == "observe" {
+		if in[r.ID] && r.Type == "observe" && slices.Contains(f.Requests, r.Request) {
 			saw = append(saw, strings.TrimRight(strings.Join([]string{r.Request, r.Result, r.Owner, r.Receipt}, " "), " "))
 		}
+	}
+	if f.Rule == Stranded { // how often a client gave up is not part of the harm
+		saw = slices.Compact(sorted(saw))
 	}
 	return Signature{Rule: f.Rule, Requests: sorted(f.Requests), Saw: sorted(saw)}
 }
@@ -76,6 +87,7 @@ type Reduction struct {
 	OneMinimal bool       `json:"oneMinimal"` // no single unpinned action can go
 	Stop       string     `json:"stop"`
 	Error      string     `json:"error,omitempty"`
+	Account    *Account   `json:"account,omitempty"` // hybrid only
 }
 
 // Limits bound a reduction. A zero Wall means no time limit.
@@ -92,20 +104,57 @@ type reducer struct {
 	controls            map[string]string // why a control recipe failed, by recipe
 	pinned              map[string]string
 	spent               bool
+	lost                string // why a run that should have worked did not
+	*hybrid
 }
 
 // Reduce shrinks the external inputs of a failing recipe. Every candidate is run
 // from scratch. The deadline and the horizon never move.
 func Reduce(r lab.Recipe, baseline, candidate Runner, strategy string, limits Limits) Reduction {
-	r.Parent = nil
-	d := &reducer{start: time.Now(), baseline: baseline, candidate: candidate, cache: map[string]Attempt{}, controls: map[string]string{}, pinned: map[string]string{},
-		Reduction: &Reduction{Strategy: strategy, Original: r, Reduced: r, Limits: limits, Attempts: []Attempt{}, Kept: []Kept{}, Signature: Signature{Requests: []string{}}}}
-	d.reduce()
+	d := newReducer(r, baseline, candidate, strategy, limits)
+	switch {
+	case !KnownStrategy(strategy):
+		d.Stop, d.Error = "unknown strategy", fmt.Sprintf("There is no reduction strategy %q.", strategy)
+	case strategy == Hybrid:
+		d.hybridReduce()
+	default:
+		d.reduce()
+	}
+	if d.lost != "" && d.Error == "" {
+		d.OneMinimal = false
+		d.Stop = "a version did not run on some smaller case, so this may not be minimal: " + d.lost
+	}
 	d.Millis = time.Since(d.start).Milliseconds()
 	return *d.Reduction
 }
 
-func (d *reducer) reduce() {
+// watched remembers that a build crashed or went missing. The smaller recipe is
+// rejected either way, but such a rejection says nothing about the recipe.
+type watched struct {
+	Runner
+	lost *string
+}
+
+func (w watched) Volatile() bool { return IsVolatile(w.Runner) }
+
+func (w watched) Run(r lab.Recipe) (*lab.Trace, error) {
+	t, err := w.Runner.Run(r)
+	if err != nil && *w.lost == "" && r.Validate() == nil {
+		*w.lost = err.Error()
+	}
+	return t, err
+}
+
+func newReducer(r lab.Recipe, baseline, candidate Runner, strategy string, limits Limits) *reducer {
+	r.Parent = nil
+	d := &reducer{start: time.Now(), baseline: baseline, candidate: candidate, cache: map[string]Attempt{}, controls: map[string]string{}, pinned: map[string]string{},
+		Reduction: &Reduction{Strategy: strategy, Original: r, Reduced: r, Limits: limits, Attempts: []Attempt{}, Kept: []Kept{}, Signature: Signature{Requests: []string{}}}}
+	d.baseline, d.candidate = watched{baseline, &d.lost}, watched{candidate, &d.lost}
+	return d
+}
+
+// begin checks the full recipe and pins what the failure needs.
+func (d *reducer) begin() {
 	refuse := func(stop, format string, a ...any) { d.Stop, d.Error = stop, fmt.Sprintf(format, a...) }
 	r := d.Original
 	need := d.cost()
@@ -121,9 +170,9 @@ func (d *reducer) reduce() {
 	}
 	d.Events = [2]int{len(t.Events), len(t.Events)}
 	s := Judge(d.baseline.Build(), t)
-	f := s.breaking()
+	f := s.Failure()
 	if f == nil {
-		refuse("nothing to reduce", "The baseline does not break the contract on this recipe.")
+		refuse("nothing to reduce", "The baseline does not fail on this recipe.")
 		return
 	}
 	d.Signature = Sign(*f, t.History)
@@ -133,6 +182,23 @@ func (d *reducer) reduce() {
 			return
 		}
 	}
+	d.pin(r)
+}
+
+func (d *reducer) reduce() {
+	if d.begin(); d.Error != "" {
+		return
+	}
+	for changed := true; changed && !d.spent; {
+		changed = d.chunks()
+		changed = d.linked() || changed
+		changed = d.simplify() || changed
+	}
+	d.finish()
+}
+
+// pin protects the requests that the failure and the deadline check need.
+func (d *reducer) pin(r lab.Recipe) {
 	for _, a := range r.Actions {
 		if a.Kind != "request" {
 			continue
@@ -148,13 +214,6 @@ func (d *reducer) reduce() {
 			}
 		}
 	}
-
-	for changed := true; changed && !d.spent; {
-		changed = d.chunks()
-		changed = d.linked() || changed
-		changed = d.simplify() || changed
-	}
-	d.finish()
 }
 
 func sorted(s []string) []string {
@@ -287,8 +346,14 @@ func (d *reducer) remove(ids []string) bool {
 }
 
 func (d *reducer) try(r lab.Recipe, change string) bool {
+	if d.hybrid != nil && !d.full {
+		r = tidy(r)
+	}
 	x, ok := d.evaluate(r, change)
 	if ok && x.Accepted {
+		if d.hybrid != nil {
+			d.chain = append(d.chain, delta(d.Reduced, r))
+		}
 		d.Reduced, d.Events[1] = r, x.events
 		return true
 	}
@@ -297,6 +362,9 @@ func (d *reducer) try(r lab.Recipe, change string) bool {
 
 // evaluate runs one candidate recipe. It returns false once the budget is gone.
 func (d *reducer) evaluate(r lab.Recipe, change string) (Attempt, bool) {
+	if d.hybrid != nil {
+		return d.guess(r, change)
+	}
 	k, _ := json.Marshal(r)
 	if x, ok := d.cache[string(k)]; ok {
 		return x, true
@@ -363,6 +431,10 @@ func unrecovered(original, r lab.Recipe) string {
 // returns how many events the run had.
 func (d *reducer) baselineDiffers(r lab.Recipe) (string, int) {
 	t, err := d.baseline.Run(r)
+	return d.differs(t, err)
+}
+
+func (d *reducer) differs(t *lab.Trace, err error) (string, int) {
 	if err != nil {
 		return "Baseline did not run: " + err.Error(), 0
 	}
@@ -370,9 +442,9 @@ func (d *reducer) baselineDiffers(r lab.Recipe) (string, int) {
 		return "Another input stopped applying (" + t.Skipped[0] + ").", len(t.Events)
 	}
 	s := Judge(d.baseline.Build(), t)
-	switch f := s.breaking(); { // the finding that every report leads with
+	switch f := s.Failure(); { // the finding that every report leads with
 	case f == nil:
-		return "Baseline no longer breaks the contract.", len(t.Events)
+		return "Baseline no longer fails.", len(t.Events)
 	case sameJSON(Sign(*f, t.History), d.Signature):
 		return "", len(t.Events)
 	case f.Rule == d.Signature.Rule:
@@ -385,7 +457,28 @@ func (d *reducer) baselineDiffers(r lab.Recipe) (string, int) {
 // candidateFails explains why the candidate is no longer a verified fix.
 func (d *reducer) candidateFails(r lab.Recipe) string {
 	d.Calls++
-	t, err := d.candidate.Run(r)
+	if why := d.unfit(d.candidate.Run(r)); why != "" {
+		return why
+	}
+	for _, c := range controlRuns(r) {
+		key, _ := json.Marshal(c.r)
+		why, known := d.controls[string(key)]
+		if !known {
+			d.Calls++
+			if k := control(c.name, c.r, d.candidate); !k.OK {
+				why = fmt.Sprintf("Candidate fails the control %q: %s", c.name, k.Text)
+			}
+			d.controls[string(key)] = why
+		}
+		if why != "" {
+			return why
+		}
+	}
+	return ""
+}
+
+// unfit explains why one candidate run does not show a working version.
+func (d *reducer) unfit(t *lab.Trace, err error) string {
 	if err != nil {
 		return "Candidate did not run: " + err.Error()
 	}
@@ -405,20 +498,6 @@ func (d *reducer) candidateFails(r lab.Recipe) string {
 	case s.unsupported() != "":
 		return "Candidate is not sound: " + s.unsupported() + "."
 	}
-	for _, c := range controlRuns(r) {
-		key, _ := json.Marshal(c.r)
-		why, known := d.controls[string(key)]
-		if !known {
-			d.Calls++
-			if k := control(c.name, c.r, d.candidate); !k.OK {
-				why = fmt.Sprintf("Candidate fails the control %q: %s", c.name, k.Text)
-			}
-			d.controls[string(key)] = why
-		}
-		if why != "" {
-			return why
-		}
-	}
 	return ""
 }
 
@@ -435,4 +514,30 @@ func FirstFailure(profile string, from int64, count int, baseline, candidate Run
 		}
 	}
 	return lab.Recipe{}, false
+}
+
+// Recheck runs a recorded reduction again. same reports whether every attempt,
+// accepted or not, came out as recorded. still lists the inputs of the reduced
+// recipe that can go after all. That second part removes each input for real
+// and does not trust the reducer that made the claim.
+func Recheck(old Reduction, baseline, candidate Runner) (same bool, still []string) {
+	again := Reduce(old.Original, baseline, candidate, old.Strategy, old.Limits)
+	again.Millis = old.Millis
+	same = sameJSON(again, old)
+
+	strategy := old.Strategy
+	if strategy == Hybrid {
+		strategy = Paired // the claim is about the full check
+	}
+	d := newReducer(old.Reduced, baseline, candidate, strategy, Limits{Calls: 1 << 30})
+	if d.begin(); d.Error != "" {
+		return false, nil
+	}
+	d.Original = old.Original
+	for _, id := range d.free() {
+		if x, _ := d.evaluate(drop(d.Reduced, id), "remove "+id); x.Accepted {
+			still = append(still, id)
+		}
+	}
+	return same, still
 }

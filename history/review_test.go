@@ -1,9 +1,12 @@
 package history
 
 import (
+	"bytes"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Cases found by an adversarial read of the oracle. Each one once gave the wrong verdict.
@@ -111,4 +114,71 @@ func TestCutReportKeepsTheViolation(t *testing.T) {
 		}
 	}
 	t.Fatalf("%s %s, %d findings, none of them the double booking", r.Status, r.Error, len(r.Findings))
+}
+
+// Names made up for the report must never settle somebody else's request.
+func TestOneNameNeverStandsForTwoClaims(t *testing.T) {
+	b := newBuild().reserve("asha", "R", "a1").confirmed("a1")
+	for i, q := range []string{"R (ben)", "R (reserve)", "R (o9)", "R (o9) #2"} {
+		a := fmt.Sprint("x", i)
+		b.reserve("x", q, a).see(a, "occupied", "", "")
+	}
+	f := b.reserve("ben", "R", "late").see("late", "timeout", "", "").done()
+	f.Rows[len(f.Rows)-2].ID = "o9"
+	f.Rows[8].ID = "o11"
+	r := Audit(f)
+	if r.Status != "inconclusive" || len(r.Unresolved) != 1 {
+		t.Errorf("%s, open %v, %s", r.Status, r.Unresolved, r.Error)
+	}
+	seen := map[string]bool{}
+	for _, o := range r.Operations {
+		if seen[o.ID] {
+			t.Errorf("two operations are called %q", o.ID)
+		}
+		seen[o.ID] = true
+	}
+}
+
+// The search budget has to bound the time too, also when the last line comes first.
+func TestLongChainsEnd(t *testing.T) {
+	b := newBuild()
+	b.f.Envelope.Ordering.Source = OrderEdges
+	const n = 2400
+	for i := n; i > 0; i-- {
+		a := fmt.Sprint("a", i)
+		b.f.Rows = append(b.f.Rows, Row{Type: "invoke", ID: "i" + a, Client: "c", Op: "read", Resource: "show-01/A17", Request: a, Attempt: a}, Row{Type: "observe", ID: "o" + a, Request: a, Attempt: a, Result: "free"})
+		if i > 1 {
+			b.f.Edges = append(b.f.Edges, Edge{Before: fmt.Sprint("oa", i-1), After: "i" + a})
+		}
+	}
+	start := time.Now()
+	if r := Audit(b.done()); r.Status != "legal" {
+		t.Errorf("%s: %s %+v", r.Status, r.Error, r.Gaps)
+	}
+	if d := time.Since(start); d > 20*time.Second {
+		t.Errorf("%d records took %v", 2*n, d)
+	}
+}
+
+// Go reads half of a surrogate pair as the replacement character, so two files
+// that differ would read the same.
+func TestHalfACharacterIsRefused(t *testing.T) {
+	for s, ok := range map[string]bool{`"\ud83d\ude00"`: true, `"\\ud83d"`: true, `"é�"`: true, `"\ud83d"`: false, `"\ude00"`: false, `"\ud83d\u0041"`: false, `"\ud83dx"`: false} {
+		if err := CheckShape([]byte(s), 4); (err == nil) != ok {
+			t.Errorf("%s: %v", s, err)
+		}
+	}
+}
+
+func TestZeroSeatsAreNotOneSeat(t *testing.T) {
+	b, err := os.ReadFile("../examples/histories/valid.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := AuditBytes(bytes.Replace(b, []byte(`"capacity":1`), []byte(`"capacity":0`), 1)); r.Status != "unsupported" {
+		t.Error(r.Status)
+	}
+	if r := AuditBytes(bytes.Replace(b, []byte(`,"capacity":1`), nil, 1)); r.Status != "legal" {
+		t.Error("a file that leaves it out was fine in version 1:", r.Status)
+	}
 }

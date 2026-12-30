@@ -1,0 +1,175 @@
+{
+ "baseline": "crossed",
+ "family": "second-buyer",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "crossed second-buyer 2",
+  "seed": 2031860608335168,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 19,
+    "kind": "campaign",
+    "node": 1
+   },
+   {
+    "id": "extra-4",
+    "at": 286,
+    "kind": "degrade",
+    "from": 2,
+    "to": 3,
+    "duration": 655,
+    "loss": 190,
+    "dup": 184,
+    "extra": 77
+   },
+   {
+    "id": "look-2",
+    "at": 311,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "look-2"
+   },
+   {
+    "id": "extra-2",
+    "at": 398,
+    "kind": "partition",
+    "groups": [
+     [
+      2
+     ],
+     [
+      1,
+      3
+     ]
+    ]
+   },
+   {
+    "id": "claim-asha",
+    "at": 488,
+    "kind": "request",
+    "node": 3,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "extra-1",
+    "at": 638,
+    "kind": "drop-replies",
+    "node": 2,
+    "duration": 178
+   },
+   {
+    "id": "extra-3",
+    "at": 652,
+    "kind": "heal"
+   },
+   {
+    "id": "claim-kabir",
+    "at": 760,
+    "kind": "request",
+    "node": 1,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "extra-8",
+    "at": 858,
+    "kind": "request",
+    "node": 2,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-8"
+   },
+   {
+    "id": "extra-9",
+    "at": 1082,
+    "kind": "request",
+    "node": 3,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-9"
+   },
+   {
+    "id": "look-1",
+    "at": 1161,
+    "kind": "request",
+    "node": 1,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "extra-5",
+    "at": 1566,
+    "kind": "partition",
+    "groups": [
+     [
+      2
+     ],
+     [
+      3,
+      1
+     ]
+    ]
+   },
+   {
+    "id": "extra-6",
+    "at": 1621,
+    "kind": "partition",
+    "groups": [
+     [
+      3
+     ],
+     [
+      2,
+      1
+     ]
+    ]
+   },
+   {
+    "id": "extra-7",
+    "at": 1762,
+    "kind": "heal"
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}

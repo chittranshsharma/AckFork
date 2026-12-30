@@ -66,9 +66,9 @@ type Summary struct {
 	CPUs       int      `json:"cpus"`
 }
 
-// Sweep runs every profile for a range of seeds and appends one line per
+// Sweep runs the named profiles for a range of seeds and appends one line per
 // finished run, so a stopped sweep continues where it left off.
-func Sweep(path string, from int64, seeds int, policies []string) (*Summary, error) {
+func Sweep(path string, from int64, seeds int, policies, profiles []string) (*Summary, error) {
 	start := time.Now()
 	done := map[string]Row{}
 	good := int64(0)
@@ -106,7 +106,7 @@ func Sweep(path string, from int64, seeds int, policies []string) (*Summary, err
 		if teaching.All[policy] == nil {
 			return nil, fmt.Errorf("unknown policy %q", policy)
 		}
-		for _, p := range lab.Profiles {
+		for _, p := range profiles {
 			for seed := from; seed < from+int64(seeds); seed++ {
 				w := Row{Profile: p, Seed: seed, Policy: policy}
 				want = append(want, w)
@@ -169,6 +169,9 @@ func one(r Row) Row {
 			break
 		}
 	}
+	if r.Rule == "" && s.Progress.Stranded != nil {
+		r.Rule = s.Progress.Stranded.Rule
+	}
 	return r
 }
 
@@ -198,6 +201,9 @@ func totals(want []Row, done map[string]Row) []Total {
 		}
 		if r.Progress != "satisfied" {
 			t.NoProgress++
+			if r.Status != "violation" && r.Rule != "" {
+				t.Rules[r.Rule]++
+			}
 		}
 		if r.Invariants == "violation" {
 			t.Invariants++

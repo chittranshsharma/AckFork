@@ -1,0 +1,155 @@
+{
+ "baseline": "crossed",
+ "family": "second-buyer",
+ "recipe": {
+  "schema": "ackfork.recipe/v1",
+  "name": "crossed second-buyer 30",
+  "seed": 3868894208087906,
+  "nodes": 3,
+  "resource": "show-01/A17",
+  "horizon": 3400,
+  "minDelay": 4,
+  "maxDelay": 14,
+  "flush": 2,
+  "apply": 2,
+  "retry": {
+   "timeout": 600,
+   "backoff": 40,
+   "maxAttempts": 50
+  },
+  "actions": [
+   {
+    "id": "elect",
+    "at": 26,
+    "kind": "campaign",
+    "node": 2
+   },
+   {
+    "id": "claim-asha",
+    "at": 459,
+    "kind": "request",
+    "node": 3,
+    "client": "asha",
+    "op": "reserve",
+    "buyer": "asha",
+    "request": "req-asha"
+   },
+   {
+    "id": "look-1",
+    "at": 512,
+    "kind": "request",
+    "node": 2,
+    "client": "mira",
+    "op": "read",
+    "request": "look-1"
+   },
+   {
+    "id": "stop-3",
+    "at": 637,
+    "kind": "crash",
+    "node": 3
+   },
+   {
+    "id": "claim-kabir",
+    "at": 984,
+    "kind": "request",
+    "node": 1,
+    "client": "kabir",
+    "op": "reserve",
+    "buyer": "kabir",
+    "request": "req-kabir"
+   },
+   {
+    "id": "start-3",
+    "at": 1077,
+    "kind": "restart",
+    "node": 3
+   },
+   {
+    "id": "extra-7",
+    "at": 1283,
+    "kind": "request",
+    "node": 2,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-7"
+   },
+   {
+    "id": "extra-4",
+    "at": 1305,
+    "kind": "crash",
+    "node": 2
+   },
+   {
+    "id": "extra-8",
+    "at": 1330,
+    "kind": "request",
+    "node": 1,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-8"
+   },
+   {
+    "id": "extra-1",
+    "at": 1337,
+    "kind": "lose",
+    "from": 3,
+    "to": 1,
+    "nth": 26
+   },
+   {
+    "id": "extra-5",
+    "at": 1401,
+    "kind": "restart",
+    "node": 2
+   },
+   {
+    "id": "extra-2",
+    "at": 1435,
+    "kind": "degrade",
+    "from": 3,
+    "to": 1,
+    "duration": 132,
+    "loss": 138,
+    "dup": 179,
+    "extra": 25
+   },
+   {
+    "id": "extra-6",
+    "at": 1584,
+    "kind": "request",
+    "node": 3,
+    "client": "bystander",
+    "op": "read",
+    "request": "extra-6"
+   },
+   {
+    "id": "extra-3",
+    "at": 1645,
+    "kind": "drop-replies",
+    "node": 3,
+    "duration": 111
+   },
+   {
+    "id": "final-read",
+    "at": 2600,
+    "kind": "request",
+    "node": 3,
+    "client": "mira",
+    "op": "read",
+    "request": "final-read"
+   }
+  ],
+  "expect": {
+   "deadline": 3300,
+   "resolve": [
+    "req-asha",
+    "req-kabir",
+    "final-read"
+   ],
+   "confirmed": 1,
+   "finalRead": "final-read",
+   "converge": true
+  }
+ }
+}
